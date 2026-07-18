@@ -45,6 +45,38 @@ Load time ~13 s. Attention-slicing had no effect; `vae_tiling`/`vae_slicing` are
 - **24 GB card (A5000/3090/4090) only viable with `ZIMAGE_OFFLOAD=1`** → fits, but ~20 s/img.
 - Optimize backlog: partial offload (only the text encoder on CPU) may fit 24 GB at ~near-full speed — untested.
 
+## Throughput benchmark — dedicated-pod deploy decision (2026-07-18)
+
+Goal: best **$/1,000 images** at bf16, 8-step, 1024², saturated. Measured on scratch pods
+(`scripts/bench.py`). Secure on-demand rates (what a dedicated prod pod would use, like Batman).
+
+| Card | compile | s/img | img/hr | $/hr (secure) | **$/1k** |
+|---|---|---|---|---|---|
+| A40 48 GB (Ampere) | off | 6.38 | 565 | $0.44 | $0.78 |
+| **A40 48 GB (Ampere)** | **on** | **4.90** | **735** | **$0.44** | **$0.60** |
+| RTX PRO 4500 32 GB (Blackwell) | off | 4.63 | 778 | $0.74 | $0.95 |
+| RTX PRO 4500 32 GB (Blackwell) | on | 3.65 | 985 | $0.74 | $0.75 |
+
+**Findings (some counterintuitive):**
+1. **Batching gives ZERO throughput gain** — the 6B DiT at 1024² is compute-bound; a single image
+   already saturates the GPU (img/s flat across batch 1→8; s/call scales linearly). So on this model,
+   **throughput = 1/latency** and the pod effectively runs one image at a time. Batching only raises
+   VRAM, not throughput.
+2. **torch.compile is a free ~20–25% win** — always enable it (flash-attn stays OFF, it breaks the build).
+3. **Silicon spread is small** (~34%: A40 4.9 s → Blackwell 3.65 s compiled) — it's bandwidth/compute
+   bound, so newer cards don't dramatically pull ahead.
+4. **At secure rates, cheap Ampere wins.** Blackwell is 34% faster but 68% pricier ($0.74 vs $0.44),
+   so the A40/A6000 is cheaper per image. Speed premium < price premium.
+
+**bf16 floor (now): ~$0.60/1k on an A40/A6000 48 GB (Ampere) + torch.compile.** ~8× under fal's $0.005.
+
+**The real floor is a phase-2 lever (deferred, bf16-first):** fp8-quantize *only the Qwen3 text
+encoder* (~−4 GB, embeddings so quality-safe) → fits a **24 GB RTX 4090** ($0.34 secure, Ada/faster)
+→ estimated **~$0.26–0.35/1k**, roughly halving cost. Needs a blind-A/B quality check first.
+
+**Also a bigger lever than the card: the cloud tier.** Community/spot ≈ ½ of secure, and RunPod
+reserved/committed pricing (~−40%) applies to an always-on pod — either would drop every number above.
+
 ## Architecture
 
 ```
