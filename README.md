@@ -45,6 +45,35 @@ Load time ~13 s. Attention-slicing had no effect; `vae_tiling`/`vae_slicing` are
 - **24 GB card (A5000/3090/4090) only viable with `ZIMAGE_OFFLOAD=1`** → fits, but ~20 s/img.
 - Optimize backlog: partial offload (only the text encoder on CPU) may fit 24 GB at ~near-full speed — untested.
 
+## Optimization pass (4090, 2026-07-18)
+
+Goal: lowest $/1k at equal quality. All configs quality-A/B'd against the bf16 baseline.
+
+| Config (4090, 1024²) | s/img | img/hr | $/1k secure | quality |
+|---|---|---|---|---|
+| bf16, 8-step, compiled (start) | 3.40 | 1058 | $0.66 | baseline |
+| **fp8-dynamic** (fp8 *matmul*, Ada+) | 2.21 | 1632 | $0.42 | lossless ✅ |
+| 6 steps (bf16) | 2.62 | 1374 | — | equivalent ✅ |
+| 4 steps (bf16) | 1.84 | 1957 | — | good, trajectory drifts |
+| **fp8-dynamic + 6 steps** ← deploy config | **1.76** | **2048** | **$0.34** (~$0.17 community) | **equivalent ✅** |
+
+**Winners (all quality-verified):**
+- **fp8-dynamic quant** (`torchao float8_dynamic_activation_float8_weight` on the DiT, skipping layers
+  <1024) — real fp8 tensor-core matmul, **+35%**, VRAM → **12.6 GB**. Ada+ only (Ampere can't) — this is
+  what flips the deploy card to a 4090-class Ada. `QUANT=dyn_fp8` in `optimize.py`.
+- **6 steps** — visually equivalent to 8, **+30%**. (4 steps still good but the denoise path drifts.)
+- VAE compile — small, folded in.
+
+**Dead end: `torch.compile(mode="max-autotune")`** — thrashed 17 min without converging, the known
+**complex-RoPE compile bug** ([diffusers #12668](https://github.com/huggingface/diffusers/issues/12668)):
+Z-Image's attention uses `torch.view_as_complex`/`torch.polar` RoPE, which TorchInductor can't codegen
+→ graph breaks + recompile per prompt-length. `mode="default"` works and captures the wins above.
+Unlocking max-autotune (est. +10–25% more) needs the RoPE rewrite (real-valued rotation + fixed-length
+prompt padding) — see backlog.
+
+**Net: original A40 bf16 $0.60/1k → 4090 fp8-dynamic + 6 steps ~$0.34/1k secure (~$0.17 community)** —
+roughly halved, equal quality, and 12.6 GB fits cheap 16 GB Ada cards.
+
 ## Prompting
 
 Model-specific prompt-craft (depth-of-field control, text-in-image, negative-prompt caveat,
@@ -170,12 +199,15 @@ Errors are sanitized (`{"error": "..."}`) — no internal paths/model ids leaked
 
 ## Optimize backlog (the "iterate" phase)
 
-- ✅ Done: end-to-end validation, dep-stack pinning, latency/VRAM measurement (A40).
-- **Fit 24 GB at ~full speed**: partial offload (only the Qwen3 text encoder on CPU, DiT+VAE
-  resident) — could beat the all-or-nothing `enable_model_cpu_offload()`. Untested; highest-value next.
-- `torch.compile` for throughput (flash-attn is a landmine here — leave it off).
-- Concurrency / batching per worker (`num_images_per_prompt`, request batching) → cost/1M images.
-- bf16-converted weights on the volume (~16 GB) to speed cold loads.
+- ✅ Done: e2e validation, dep-stack pinning, throughput+VRAM (A40/4090/Blackwell), fp8 A/B (lossless),
+  **fp8-dynamic + 6-step optimization pass** (~$0.34/1k secure), prompt-craft, DoF control.
+- ✅ Confirmed dead: batching (compute-bound), 2 instances/GPU, SDPA/flash fiddling, TF32.
+- **RoPE rewrite → unlock max-autotune** (est. +10–25%): replace the complex-tensor RoPE
+  (`transformer_z_image.py` attn processor: `view_as_complex(x)*freqs_cis`) with the identical
+  real-valued cos/sin rotation, + pad prompt embeds to a fixed length (kill dynamic shapes), then
+  `fullgraph=True, mode="max-autotune"`. Zero quality risk (identical math). **Needs GPU validation loop.**
+- **Cheaper-card sweep**: fp8-dynamic fits 12.6 GB → a 16–20 GB Ada card (RTX 4000 Ada ~$0.20, 4080 16GB)
+  could undercut the 4090 $/hr. Just re-run `bench.py QUANT=dyn_fp8` on each.
+- Stage overlap (text-encode/VAE of adjacent jobs on a side stream) — est. +5–12%.
 - LoRA hot-swap (Z-Image LoRAs are base-specific; house styles) — see the research note §6.
-- Wire the serverless endpoint (needs GitHub repo + GHCR + a network volume) and smoke-test it.
-- Port the same `engine.py` behind an always-on pod HTTP server if sustained volume beats serverless.
+- Wire the endpoint (GitHub repo → GHCR → pod + network volume) and smoke-test.
