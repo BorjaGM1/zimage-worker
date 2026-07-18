@@ -18,14 +18,24 @@ from diffusers import ZImagePipeline  # noqa: E402
 
 MODE = os.getenv("QUANT", "none")  # none | te_fp8 | all_fp8
 
-# Same fixed set used in bf16 validation — the "ELEVATE" text case is the most sensitive to
-# text-encoder quantization (text rendering breaks first if the TE degrades).
-CASES = [
+# PROMPTSET=easy (default) — the original quick set.
+# PROMPTSET=hard — stress cases where diffusion + quantization damage shows first:
+#   hands/fingers, close-up faces/skin, multiple faces, dense detailed backgrounds, fine text.
+EASY_CASES = [
     ("portrait", "a photorealistic portrait of an astronaut on a beach at golden hour, 85mm", 42),
     ("text", "a neon shop sign that reads 'ELEVATE', cinematic, bokeh background", 5),
     ("iso", "a cozy isometric cabin in the woods, cute stylized 3d render, soft light", 7),
     ("thumb", "bold youtube thumbnail: shocked man pointing at a glowing green chart, high contrast", 3),
 ]
+HARD_CASES = [
+    ("hands", "photorealistic close-up of two people shaking hands, detailed fingers and knuckles, natural skin texture, studio light", 11),
+    ("face", "extreme close-up photorealistic portrait of an elderly fisherman, weathered skin, deep wrinkles, grey stubble, sharp detailed eyes with catchlights, 85mm", 22),
+    ("crowd", "candid photo of four friends laughing together at a cafe table, all faces clearly visible, hands holding coffee cups, natural expressions", 33),
+    ("citynight", "a bustling cyberpunk night market street, dense neon signage, crowds of people, rain puddles reflecting light, steam, highly detailed, cinematic", 44),
+    ("chef", "a chef's hands precisely chopping herbs with a knife on a wooden board, detailed fingers, close-up, shallow depth of field", 55),
+    ("bookshop", "a cluttered vintage bookshop interior, rows of books with readable spine titles, warm lamp light, wooden ladder, intricate detail", 66),
+]
+CASES = HARD_CASES if os.getenv("PROMPTSET", "easy") == "hard" else EASY_CASES
 
 print(f">> mode={MODE} loading bf16 ...", flush=True)
 pipe = ZImagePipeline.from_pretrained(
