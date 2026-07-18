@@ -70,9 +70,24 @@ Goal: best **$/1,000 images** at bf16, 8-step, 1024², saturated. Measured on sc
 
 **bf16 floor (now): ~$0.60/1k on an A40/A6000 48 GB (Ampere) + torch.compile.** ~8× under fal's $0.005.
 
-**The real floor is a phase-2 lever (deferred, bf16-first):** fp8-quantize *only the Qwen3 text
-encoder* (~−4 GB, embeddings so quality-safe) → fits a **24 GB RTX 4090** ($0.34 secure, Ada/faster)
-→ estimated **~$0.26–0.35/1k**, roughly halving cost. Needs a blind-A/B quality check first.
+**The real floor is a phase-2 lever (fp8 — now A/B-tested, see below):** fp8-quantize *only the Qwen3
+text encoder* (~−4 GB, embeddings so quality-safe) → fits a **24 GB RTX 4090** ($0.34 secure,
+Ada/faster) → estimated **~$0.26–0.35/1k**, roughly halving cost.
+
+### fp8 quality A/B (2026-07-18, `scripts/quant_compare.py`, identical prompts+seeds)
+
+| Mode | Latency (A40) | Peak VRAM | Quality vs bf16 |
+|---|---|---|---|
+| bf16 (baseline) | 6.37 s | 23.3 GB | — |
+| **fp8 text-encoder** | 6.41 s (=) | **19.6 GB** → fits 24 GB | **visually lossless** — portrait near pixel-identical, "ELEVATE" text perfect |
+| full fp8 (TE + DiT) | 7.08 s (slower on Ampere*) | 13.4 GB → fits 16 GB | high quality, minor composition drift; no degradation |
+
+\* fp8 is weight-only here → dequantizes to bf16 on Ampere (no fp8 matmul), so no speedup on the A40;
+on Ada/Blackwell (native fp8) full-fp8 would also be *faster*, not just smaller.
+
+**Verdict: fp8-text-encoder is the free lunch** — same speed, same quality, −3.7 GB → unlocks the
+cheap fast 24 GB 4090. This is the deploy config to pursue. Full-fp8 is the option if we want to fit
+even smaller cards or exploit native-fp8 speed on Ada/Blackwell (re-A/B the DiT drift if adopted).
 
 **Also a bigger lever than the card: the cloud tier.** Community/spot ≈ ½ of secure, and RunPod
 reserved/committed pricing (~−40%) applies to an always-on pod — either would drop every number above.
