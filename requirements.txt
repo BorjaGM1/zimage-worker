@@ -1,0 +1,16 @@
+# Torch from the CUDA 12.1 wheel index (matches the cu121 base image).
+--extra-index-url https://download.pytorch.org/whl/cu121
+torch==2.4.1
+
+# ZImagePipeline landed in diffusers 0.38.0 — pin it (don't track main).
+diffusers==0.38.0
+# Qwen3 text encoder needs transformers >= 4.51.
+transformers>=4.51.0
+accelerate>=0.34.0
+safetensors>=0.4.3
+sentencepiece
+Pillow>=10.0.0
+huggingface_hub>=0.25.0
+
+# RunPod serverless SDK.
+runpod>=1.6.0
