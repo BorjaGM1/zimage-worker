@@ -45,6 +45,13 @@ Load time ~13 s. Attention-slicing had no effect; `vae_tiling`/`vae_slicing` are
 - **24 GB card (A5000/3090/4090) only viable with `ZIMAGE_OFFLOAD=1`** → fits, but ~20 s/img.
 - Optimize backlog: partial offload (only the text encoder on CPU) may fit 24 GB at ~near-full speed — untested.
 
+## Prompting
+
+Model-specific prompt-craft (depth-of-field control, text-in-image, negative-prompt caveat,
+photographic cues) lives in **[PROMPTING.md](PROMPTING.md)** — useful for whatever surface builds
+prompt templates. Key one: background blur is a **prompt** choice (`85mm`/`bokeh` → blurred;
+`f/11`/`deep depth of field`/`sharp throughout` → sharp background), not a model limitation.
+
 ## Throughput benchmark — dedicated-pod deploy decision (2026-07-18)
 
 Goal: best **$/1,000 images** at bf16, 8-step, 1024², saturated. Measured on scratch pods
@@ -70,9 +77,31 @@ Goal: best **$/1,000 images** at bf16, 8-step, 1024², saturated. Measured on sc
 
 **bf16 floor (now): ~$0.60/1k on an A40/A6000 48 GB (Ampere) + torch.compile.** ~8× under fal's $0.005.
 
-**The real floor is a phase-2 lever (fp8 — now A/B-tested, see below):** fp8-quantize *only the Qwen3
-text encoder* (~−4 GB, embeddings so quality-safe) → fits a **24 GB RTX 4090** ($0.34 secure,
-Ada/faster) → estimated **~$0.26–0.35/1k**, roughly halving cost.
+**The real floor is a phase-2 lever (fp8 — A/B-tested + measured on a 4090, see below):**
+fp8-quantize *only the Qwen3 text encoder* (~−4 GB, embeddings so quality-safe) → fits a **24 GB
+RTX 4090** and is quality-lossless.
+
+### Confirmed on a 4090 (fp8-TE, compiled)
+
+| Card | mode | s/img | img/hr | peak VRAM | $/1k (secure) | $/1k (community*) |
+|---|---|---|---|---|---|---|
+| A40 48 GB | bf16 | 4.90 | 735 | 23.3 GB | $0.60 ($0.44/hr) | ~$0.41 |
+| **RTX 4090 24 GB** | **fp8-TE** | **3.43** | **1050** | **19.6 GB (fits ✅)** | **$0.66 ($0.69/hr)** | **~$0.32** |
+
+\* community/spot ≈ the `gpus` list price (roughly ½ of secure).
+
+**The decisive insight: the *cloud tier* dominates, not the card.** fp8-TE on the 4090 is ~30%
+faster than bf16 on the A40 — but at **secure** rates the 4090 is 57% pricier, so it's actually
+*worse* per image ($0.66 vs $0.60). The 4090's win only appears at **community rates (~$0.32/1k)**.
+So the earlier "$0.26–0.35" was really a *community-rate* number, now confirmed.
+
+**Deploy conclusion:**
+- **Reliable/secure pod (like Batman):** cheapest is **A40/A6000 bf16 + compile ≈ $0.60/1k**. The
+  4090 doesn't help here.
+- **Community/spot pod (cheaper, needs a watchdog):** **4090 + fp8-TE ≈ $0.32/1k** is the floor.
+- **Biggest untested lever:** RunPod **committed/reserved** pricing (~−40% on an always-on pod) —
+  would drop either path further and is the real dedicated-pod economics.
+- Either way, fp8-TE is proven (fits 24 GB, lossless) — worth adopting when the deploy card is a 24 GB one.
 
 ### fp8 quality A/B (2026-07-18, `scripts/quant_compare.py`, identical prompts+seeds)
 
