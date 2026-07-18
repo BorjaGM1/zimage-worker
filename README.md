@@ -9,17 +9,41 @@ First self-hosted **image** model for Elevate/TubeChef. Sibling of `cosyvoice-wo
 (same per-model-repo pattern; see the elevate monorepo `.claude/skills/self-hosted-workers.md`).
 Background + the model shortlist that led here: `cosyvoice-worker/RESEARCH-image-video-selfhosting.md`.
 
-> Status: **first cut — not yet deployed/tested.** Built to be deployed on RunPod, then
-> iterated + optimized. Numbers above are from the model card, not yet measured on our pods.
+> Status: **validated on a scratch A40 pod (2026-07-18) — works, quality confirmed.** Not yet
+> wired to a serverless endpoint. See "Validation" below for measured numbers + the deploy target.
 
-## Inference facts (verified vs the HF card, 2026-07)
+## Inference facts (verified vs the HF card + measured on-pod, 2026-07)
 
-- Stock `diffusers==0.38.0` (`ZImagePipeline`) — **no ComfyUI, no custom repo**. `transformers>=4.51`
-  (Qwen3 text encoder), torch 2.4.1/cu121, bf16.
+- Stock `diffusers==0.38.0` (`ZImagePipeline`) — **no ComfyUI, no custom repo**.
 - **`guidance_scale=0.0`** (Turbo is distilled without CFG; non-zero degrades quality, and
   `negative_prompt` is a no-op at guidance 0). **`num_inference_steps≈8`**. **height/width must be
   ÷16** (snapped server-side).
-- Weights **~33 GB fp32** on disk. VRAM ~12 GB in bf16.
+- **Validated dep stack (naive pins DON'T work):** `torch==2.6.0+cu124`, `torchvision==0.21.0`,
+  `diffusers==0.38.0`, `transformers>=4.51,<5`, **no flash-attn**. (torch 2.4 can't parse the
+  z_image op signatures; transformers 5.x needs newer torch; mismatched torchvision → `nms`
+  errors; flash-attn breaks torch custom-op registration.)
+- Weights **~33 GB fp32** on disk.
+
+## Validation (A40 scratch pod, 2026-07-18)
+
+Full end-to-end: downloaded weights → loaded bf16 → generated. **Quality is production-grade**
+(photorealistic portraits; accurate text-in-image, e.g. a clean "ELEVATE" neon sign — at 8 steps).
+
+| Config (1024², A40 ≈ A5000-class Ampere) | Latency (warm) | Peak VRAM |
+|---|---|---|
+| bf16, resident (`.to("cuda")`), 8 steps | **~6.4 s/img** | ~23 GB alloc / **~26 GB reserved** |
+| bf16, resident, 9 steps | ~7.1 s | (same) |
+| 1280×720, 8 steps | ~5.6 s | (same) |
+| **`enable_model_cpu_offload()`**, 8 steps | ~20 s (3× slower) | **~12.9 GB** |
+
+Load time ~13 s. Attention-slicing had no effect; `vae_tiling`/`vae_slicing` aren't exposed on
+`ZImagePipeline`, so the footprint is structural (Qwen3 text encoder ~8 GB + 12 GB DiT + activations).
+
+**Deploy-target consequence:** the model card's "16 GB" only holds *with* offload. For our product:
+- **Full speed → 48 GB Ampere card (A6000 ~$0.33/hr, A40 ~$0.35/hr).** ~6.4 s/img, and the **best
+  $/image (~$0.0006–0.0008)** because it's 3× faster than a 24 GB card forced into offload.
+- **24 GB card (A5000/3090/4090) only viable with `ZIMAGE_OFFLOAD=1`** → fits, but ~20 s/img.
+- Optimize backlog: partial offload (only the text encoder on CPU) may fit 24 GB at ~near-full speed — untested.
 
 ## Architecture
 
@@ -57,7 +81,8 @@ Errors are sanitized (`{"error": "..."}`) — no internal paths/model ids leaked
    Make the GHCR package **public** so RunPod can pull it.
 2. **Create + populate the network volume** (one-time): create a RunPod network volume (~40 GB),
    mount it on any pod, and run `ZIMAGE_MODEL_DIR=/runpod-volume/Z-Image-Turbo python download_weights.py`.
-3. **Create the serverless endpoint** from the image, attaching the volume (24 GB card: A5000/4090).
+3. **Create the serverless endpoint** from the image, attaching the volume. **Card: 48 GB Ampere
+   (A6000/A40)** for full speed — see "Validation". (On a 24 GB card, set `ZIMAGE_OFFLOAD=1`.)
 4. **Smoke test:**
    ```bash
    RUNPOD_API_KEY=... ENDPOINT_ID=<id> python3 scripts/smoke_test.py \
@@ -69,9 +94,12 @@ Errors are sanitized (`{"error": "..."}`) — no internal paths/model ids leaked
 
 ## Optimize backlog (the "iterate" phase)
 
-- Measure real latency / VRAM / quality on A5000 vs 4090 (steps 8 vs 9; 1024² and larger).
-- `torch.compile` + Flash-Attention (both supported) for throughput.
+- ✅ Done: end-to-end validation, dep-stack pinning, latency/VRAM measurement (A40).
+- **Fit 24 GB at ~full speed**: partial offload (only the Qwen3 text encoder on CPU, DiT+VAE
+  resident) — could beat the all-or-nothing `enable_model_cpu_offload()`. Untested; highest-value next.
+- `torch.compile` for throughput (flash-attn is a landmine here — leave it off).
 - Concurrency / batching per worker (`num_images_per_prompt`, request batching) → cost/1M images.
-- Consider bf16-converted weights on the volume (~16 GB) to speed cold loads.
-- LoRA hot-swap support (Z-Image LoRAs are base-specific; house styles) — see the research note §6.
+- bf16-converted weights on the volume (~16 GB) to speed cold loads.
+- LoRA hot-swap (Z-Image LoRAs are base-specific; house styles) — see the research note §6.
+- Wire the serverless endpoint (needs GitHub repo + GHCR + a network volume) and smoke-test it.
 - Port the same `engine.py` behind an always-on pod HTTP server if sustained volume beats serverless.

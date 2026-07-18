@@ -7,12 +7,13 @@
 # To bake instead (self-contained but ~40 GB image, slow to build/push, may exceed GH
 # Actions runner disk), uncomment the download step at the bottom + set ZIMAGE_MODEL_DIR.
 
-FROM nvidia/cuda:12.1.1-cudnn8-runtime-ubuntu22.04
+# cu124 base — matches the validated torch 2.6.0+cu124 / torchvision 0.21.0 stack.
+FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    HF_HUB_ENABLE_HF_TRANSFER=0 \
+    HF_HUB_ENABLE_HF_TRANSFER=1 \
     ZIMAGE_MODEL_DIR=/runpod-volume/Z-Image-Turbo
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

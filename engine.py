@@ -60,7 +60,15 @@ def load_pipeline():
             torch_dtype=torch.bfloat16,
             low_cpu_mem_usage=False,  # per the official card; tied to how the sharded fp32 DiT loads
         )
-        pipe.to("cuda")
+        # Measured (A40, 1024²/8 steps): resident bf16 peaks ~23 GB alloc / ~26 GB reserved —
+        # too high for a 24 GB card (the Qwen3 text encoder is ~8 GB resident; VAE tiling isn't
+        # exposed on ZImagePipeline). Full-resident is the default (target a 48 GB Ampere card at
+        # ~6.4 s/img). ZIMAGE_OFFLOAD=1 fits a 24 GB card via CPU offload (~12.9 GB peak) but ~3×
+        # slower (~20 s/img) — only worth it if a 24 GB card is all that's available.
+        if os.getenv("ZIMAGE_OFFLOAD", "0") == "1":
+            pipe.enable_model_cpu_offload()
+        else:
+            pipe.to("cuda")
         _pipe = pipe
         return _pipe
 

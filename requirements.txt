@@ -1,16 +1,23 @@
-# Torch from the CUDA 12.1 wheel index (matches the cu121 base image).
---extra-index-url https://download.pytorch.org/whl/cu121
-torch==2.4.1
+# Validated on an A40 scratch pod, 2026-07-18. These pins are NOT arbitrary — the naive
+# "torch 2.4 / latest transformers" combo fails three ways (see README "Validation"):
+#   - transformers 5.x needs a newer torch (DTensor)         -> cap transformers <5
+#   - torch 2.4.1 can't parse diffusers 0.38 z_image op sigs -> need torch >= 2.6
+#   - torchvision must match torch or `torchvision::nms` errors on `import transformers`
+#   - flash-attn (if present) breaks torch custom-op registration -> do NOT install it
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0
+torchvision==0.21.0
 
-# ZImagePipeline landed in diffusers 0.38.0 — pin it (don't track main).
+# ZImagePipeline landed in diffusers 0.38.0.
 diffusers==0.38.0
-# Qwen3 text encoder needs transformers >= 4.51.
-transformers>=4.51.0
+# Qwen3 text encoder needs transformers >= 4.51; must stay < 5 (torch compat).
+transformers>=4.51,<5
 accelerate>=0.34.0
 safetensors>=0.4.3
 sentencepiece
 Pillow>=10.0.0
 huggingface_hub>=0.25.0
+hf_transfer
 
 # RunPod serverless SDK.
 runpod>=1.6.0
