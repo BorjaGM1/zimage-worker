@@ -35,7 +35,16 @@ HARD_CASES = [
     ("chef", "a chef's hands precisely chopping herbs with a knife on a wooden board, detailed fingers, close-up, shallow depth of field", 55),
     ("bookshop", "a cluttered vintage bookshop interior, rows of books with readable spine titles, warm lamp light, wooden ladder, intricate detail", 66),
 ]
-CASES = HARD_CASES if os.getenv("PROMPTSET", "easy") == "hard" else EASY_CASES
+# PROMPTSET=dof — is the face->blurred-background a hard bias or just prompt-controllable DoF?
+# Pairs: a shallow-DoF "portrait" cue vs the same subject with explicit deep-focus cues.
+DOF_CASES = [
+    ("A_portrait_85mm", "photorealistic portrait of a woman at an outdoor market, 85mm, shallow depth of field", 101),
+    ("B_market_sharp", "photorealistic photo of a woman standing at a bustling outdoor market, deep depth of field, everything in sharp focus, f/11, detailed background stalls, produce and crowds", 101),
+    ("C_env_blacksmith", "environmental portrait of a blacksmith in his workshop, sharp focus throughout, detailed forge, tools and sparks in the background, f/8", 202),
+    ("D_group_hike_sharp", "four friends on a mountain trail, all faces visible, the detailed valley and peaks behind them in sharp focus, deep depth of field, f/13", 303),
+]
+_SET = os.getenv("PROMPTSET", "easy")
+CASES = {"hard": HARD_CASES, "dof": DOF_CASES}.get(_SET, EASY_CASES)
 
 print(f">> mode={MODE} loading bf16 ...", flush=True)
 pipe = ZImagePipeline.from_pretrained(
