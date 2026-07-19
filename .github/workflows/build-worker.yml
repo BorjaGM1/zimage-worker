@@ -9,6 +9,9 @@ on:
       - requirements.txt
       - engine.py
       - handler.py
+      - server.py
+      - rope_patch.py
+      - loras.json
       - .github/workflows/build-worker.yml
   workflow_dispatch:
 
