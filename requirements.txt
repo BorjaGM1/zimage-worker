@@ -1,20 +1,28 @@
-# Validated on an A40 scratch pod, 2026-07-18. These pins are NOT arbitrary — the naive
-# "torch 2.4 / latest transformers" combo fails three ways (see README "Validation"):
-#   - transformers 5.x needs a newer torch (DTensor)         -> cap transformers <5
-#   - torch 2.4.1 can't parse diffusers 0.38 z_image op sigs -> need torch >= 2.6
+# LoRA-capable stack, validated on RTX 4000 Ada scratch pods (2026-07-19). These pins are NOT
+# arbitrary — the constraints stack up (see README "Validation" + LORAS.md):
+#   - transformers 5.x needs a newer torch (DTensor)              -> cap transformers < 5
+#   - torch 2.4.1 can't parse diffusers 0.38 z_image op sigs      -> need torch >= 2.6
 #   - torchvision must match torch or `torchvision::nms` errors on `import transformers`
 #   - flash-attn (if present) breaks torch custom-op registration -> do NOT install it
---extra-index-url https://download.pytorch.org/whl/cu124
-torch==2.6.0
-torchvision==0.21.0
+#   - diffusers gates LoRA loading behind torchao > 0.16          -> torch 2.7 + cu128 + torchao 0.17
+# (This is the LoRA path. The LoRA-less path could run torch 2.6 + torchao 0.9 slightly faster,
+#  but we ship LoRAs, so torch 2.7 it is.)
+--extra-index-url https://download.pytorch.org/whl/cu128
+torch==2.7.0
+torchvision==0.22.0
 
-# ZImagePipeline landed in diffusers 0.38.0.
+# fp8 quant (Config API: Float8DynamicActivationFloat8WeightConfig / Float8WeightOnlyConfig).
+torchao==0.17.0
+# ZImagePipeline landed in diffusers 0.38.0; LoRA hot-swap needs it too.
 diffusers==0.38.0
 # Qwen3 text encoder needs transformers >= 4.51; must stay < 5 (torch compat).
 transformers>=4.51,<5
-accelerate>=0.34.0
+# LoRA loading / hot-swap.
+peft==0.19.1
+accelerate>=1.0.0
 safetensors>=0.4.3
 sentencepiece
+protobuf
 Pillow>=10.0.0
 huggingface_hub>=0.25.0
 hf_transfer

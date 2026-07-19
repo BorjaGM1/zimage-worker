@@ -7,14 +7,15 @@
 # To bake instead (self-contained but ~40 GB image, slow to build/push, may exceed GH
 # Actions runner disk), uncomment the download step at the bottom + set ZIMAGE_MODEL_DIR.
 
-# cu124 base — matches the validated torch 2.6.0+cu124 / torchvision 0.21.0 stack.
-FROM nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+# cu128 base — matches the LoRA-capable torch 2.7.0+cu128 / torchvision 0.22.0 / torchao 0.17 stack.
+FROM nvidia/cuda:12.8.1-cudnn-runtime-ubuntu22.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     HF_HUB_ENABLE_HF_TRANSFER=1 \
-    ZIMAGE_MODEL_DIR=/runpod-volume/Z-Image-Turbo
+    ZIMAGE_MODEL_DIR=/runpod-volume/Z-Image-Turbo \
+    ZIMAGE_LORA_DIR=/runpod-volume/loras
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         python3.10 python3-pip git \
@@ -26,7 +27,8 @@ WORKDIR /app
 COPY requirements.txt .
 RUN python -m pip install --upgrade pip && python -m pip install -r requirements.txt
 
-COPY engine.py handler.py ./
+# Inference code + the LoRA catalog + the RoPE patch (needed by the block-compile recipe).
+COPY engine.py handler.py rope_patch.py loras.json ./
 
 # --- Optional: bake weights into the image instead of using a network volume ---
 # COPY download_weights.py .

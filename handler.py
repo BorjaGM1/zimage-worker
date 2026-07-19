@@ -41,6 +41,12 @@ def _png_b64(img) -> str:
 
 def handler(job):
     inp = (job or {}).get("input") or {}
+
+    # Lightweight metadata op for the UI/API to populate the style sub-select.
+    if inp.get("op") == "list_styles":
+        from engine import list_styles
+        return {"styles": list_styles()}
+
     prompt = inp.get("prompt")
     if not prompt:
         return {"error": "prompt is required"}
@@ -57,6 +63,7 @@ def handler(job):
             seed=inp.get("seed"),
             num_images=inp.get("num_images", 1),
             guidance_scale=inp.get("guidance_scale", 0.0),
+            style=inp.get("style", "default"),     # loras.json key; trigger auto-injected
         )
     except ValueError as e:
         return {"error": str(e)}
