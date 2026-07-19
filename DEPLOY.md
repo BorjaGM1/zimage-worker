@@ -96,6 +96,21 @@ Measured on RTX 4000 Ada: **6 gens across SHORT(7w)/MED(17w)/LONG(50w) × zero/g
 than the whole-forward 516s — smaller graphs). Same steady-state speed as the whole-forward compile (~5.8s),
 so **no speed cost** for the fix. **This is the production compile recipe** — bake into `engine.py`.
 
+## Worker integration — DONE + PROVEN (2026-07-19, `scripts/engine_smoke.py`)
+
+The production `engine.py` LoRA path (catalog → zero-LoRA hot-swap slot @ `target_rank=128` → fp8 →
+block-level fullgraph/dynamic compile → warm all 3 resolutions → per-request hot-swap + trigger inject)
+was run end-to-end on an RTX 4000 Ada:
+
+- **load + compile + warm (all 3 resolutions): 484s** — `dynamic=True` generalized across resolutions,
+  so warm ≈ a single compile, not 3×.
+- **10 styles × 3 aspect ratios (30 cells): ~6.0–6.8s each, ALL recompile-free** (`error_on_recompile` PASS).
+- **VRAM 14.2 GB** (fits the 20 GB card). 16:9 / 1:1 / 9:16 all render correctly; triggers auto-inject.
+
+So the multi-resolution axis is closed too (no separate proof needed). Worker ships as-is: `engine.py` +
+`handler.py` (+ `list_styles` op) + `rope_patch.py` + `loras.json`, LoRA-capable cu128 stack, catalog on
+the network volume via `download_weights.py`.
+
 ## OPEN / pending (pre-ship)
 
 1. ~~**Measure RTX 4000 Ada**~~ ✅ **DONE 2026-07-19** — full fp8+LoRA+hotswap runs, **5.84s compiled**,
