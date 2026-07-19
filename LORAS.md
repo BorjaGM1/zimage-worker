@@ -13,7 +13,7 @@ trigger `Ghibli Style`), `renderartist/Technically-Color-Z-Image-Turbo` (rank 48
 | **Hot-swap between LoRAs (bf16, no compile)** | ✅ **Works, NO recompile** — swap ghibli→cinematic, 2nd gen == 1st. This is the clean path. |
 | **LoRA + torch.compile (fixed adapter)** | ✅ Works (gen 4.26s bf16; ~77s one-time compile). |
 | **Hot-swap + torch.compile** | ⚠️ **Fragile** — hit `Adapter name(s) {'style'} not in present adapters: set()` after compile. Adapter tracking breaks under compile; not reliable. |
-| **LoRA on the fp8-quantized base** | ❌ **Does not compose** — peft↔torchao version mismatch (`TorchaoLoraLinear ... missing get_apply_tensor_subclass`). The integration exists but the library versions aren't aligned. |
+| **LoRA on the fp8-quantized base** | ✅ **SOLVED (Fable)** via **load-LoRA-first-then-quantize** — see below. (The naive quantize-first order hits the known peft bug [#3223](https://github.com/huggingface/peft/issues/3223): `TorchaoLoraLinear ... missing get_apply_tensor_subclass`; the reorder sidesteps it, no dep change.) |
 
 ## Two hard stack facts LoRAs forced
 
@@ -25,17 +25,39 @@ trigger `Ghibli Style`), `renderartist/Technically-Color-Z-Image-Turbo` (rank 48
    *both* the fp8 speed win *and* LoRAs on the same request without resolving the peft/torchao/diffusers
    version alignment (fragile, backlog).
 
+## fp8 + LoRA — SOLVED via reorder (verified 2026-07-19, `scripts/lora_fp8_verify.py`)
+
+Fable's fix (peft [#3223](https://github.com/huggingface/peft/issues/3223) / PR #3234, merged-but-unreleased):
+**load the LoRA on the bf16 model FIRST, THEN `quantize_()` the base** (guard `"lora_" not in name`
+in the filter_fn). peft uses a plain `lora.Linear` (no `TorchaoLoraLinear`), the base weights swap to
+fp8 *under* the wrapper → full fp8 speedup + bf16 LoRA delta on top. **Never `merge()`/`fuse_lora()`
+while quantized** (officially unsupported for fp8 → wrong results; hot-swap doesn't merge, so fine).
+
+Verified on a 4090:
+- ✅ Loads (no error), ✅ plain-gen (LoRA off), ✅ styled-gen (fp8+LoRA), ✅ **hot-swap to a 2nd style
+  (no recompile)**, ✅ **quality identical to bf16**, ✅ VRAM **13.9 GB**.
+
+**Two catches (measured):**
+1. **The LoRA stack is slower at fp8.** LoRAs force torch 2.7 + torchao 0.17; there fp8 = **3.01s
+   compiled** vs **2.21s** on our torch-2.6 / torchao-0.9 deploy stack (torchao 0.17's fast fp8 kernels
+   want torch ≥2.11, fall back on 2.7). ~35% of the fp8 speed lost.
+2. **compile + LoRA *switching* is fragile.** Plain compiled works (3.01s), but re-enable / hot-swap
+   under compile breaks (`adapter ... not in present adapters: set()`). So the **reliable path is eager**:
+   plain ~4.4s / styled ~5.1s (8 steps), ~3.3 / 3.8s (6 steps).
+
+**Net:** one card CAN do plain + LoRA + hot-swap reliably (eager, torch 2.7, quality perfect) — it's a
+speed-vs-simplicity choice, not a hard limit anymore. Backlog: recover compiled speed with switching
+(peft-git build post-#3234, or weight-toggle instead of disable/enable).
+
 ## Recommended serving architecture
 
-**Two modes on the pod:**
-- **Plain generation → fp8-dynamic** (the optimized path, ~$0.34/1k, torch 2.6 stack).
-- **LoRA generation → bf16 base, no compile, hot-swap** (the proven-reliable path). Slower per image
-  (~4.9s/8-step, ~3.7s/6-step vs fp8's ~2.2s) so LoRA images cost more, but they *work* with clean
-  hot-swap and no fragility.
+**Now that fp8+LoRA composes (above), two viable shapes:**
+- **Simplest — one card, everything (eager fp8+LoRA, torch 2.7):** plain + styled + hot-swap on a
+  single 24 GB card, ~3.3–4.5s, quality perfect. ~$0.6–0.8/1k. No second pool, no 48 GB card.
+- **Fastest — split:** compiled fp8 plain-gen pool (torch 2.6, ~$0.34/1k) + eager LoRA pool (torch 2.7).
+  Two configs, max speed. Only worth it at volume where the plain-gen $/image dominates.
 
-Since `torch.compile`'s benefit is modest here (default ~10–15%; max-autotune was a measured dud) and
-hot-swap breaks under compile, a **non-compiled bf16 LoRA pool is the pragmatic choice** — full
-hot-swap, no version hell.
+(Superseded: the earlier "bf16-only LoRA pool" is no longer necessary — fp8+LoRA works via the reorder.)
 
 **Serving the library (unbounded):** LoRA files on the volume/R2 + a `manifest.json`
 (`{name, file, rank, trigger, default_weight, license}`). Load base once; keep loaded adapter
