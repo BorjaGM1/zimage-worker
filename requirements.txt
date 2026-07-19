@@ -27,5 +27,9 @@ Pillow>=10.0.0
 huggingface_hub>=0.25.0
 hf_transfer
 
-# RunPod serverless SDK.
+# Dedicated-pod HTTP server (server.py) — the prod transport.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# RunPod serverless SDK (handler.py — alternate transport).
 runpod>=1.6.0

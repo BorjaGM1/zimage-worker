@@ -28,11 +28,13 @@ COPY requirements.txt .
 RUN python -m pip install --upgrade pip && python -m pip install -r requirements.txt
 
 # Inference code + the LoRA catalog + the RoPE patch (needed by the block-compile recipe).
-COPY engine.py handler.py rope_patch.py loras.json ./
+COPY engine.py handler.py server.py rope_patch.py loras.json ./
 
 # --- Optional: bake weights into the image instead of using a network volume ---
 # COPY download_weights.py .
 # RUN ZIMAGE_MODEL_DIR=/weights/Z-Image-Turbo python download_weights.py
 # ENV ZIMAGE_MODEL_DIR=/weights/Z-Image-Turbo
 
-CMD ["python", "-u", "handler.py"]
+# Dedicated-pod transport (prod): FastAPI on :8000, reachable via the RunPod HTTP proxy.
+# (For RunPod serverless instead, override CMD to: python -u handler.py)
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8000"]
