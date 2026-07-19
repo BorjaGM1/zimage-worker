@@ -56,11 +56,16 @@ test LoRAs target the same 240 modules (`same:True`), so no union needed. Warmup
 So **one compiled fp8 card does plain + all styles + hot-swap at ~2–2.6s, recompile-free** — no split, no eager
 penalty, ~$0.38–0.50/1k. Quality already proven in the eager fp8+LoRA run (styles == bf16; compile doesn't change output).
 
-⚠️ **Production caveat (verified as a real gotcha):** varying prompt *lengths* trigger recompiles (orthogonal to
-LoRA swaps — the fixed-prompt swap matrix was recompile-free; a batch of different trigger prompts blew a 15-min
-timeout, each recompile ~6 min). **Compile with `dynamic=True`** (or pad prompt embeds to fixed length) in
-production so variable prompts don't recompile. The `dynamic=True` + varying-prompt + hot-swap combo is
-Fable-endorsed but not yet measured together — verify before shipping.
+⚠️ **Production caveat — SOLVED + VERIFIED (2026-07-19, `scripts/lora_rope_dynamic_verify.py`):** varying prompt
+*lengths* trigger recompiles (orthogonal to LoRA swaps). **`dynamic=True` on the whole-forward compile is NOT
+enough** — reproduced a `RecompileError` at `transformer_z_image.py:957`, a `torch_dynamo_resume_in_forward`
+break: the transformer's outer forward has `pad_sequence`/list ops that graph-break, and the resumed subgraph
+re-specializes on seq length. **THE FIX:** compile the heavy **blocks** (`noise_refiner`+`context_refiner`+`layers`,
+34) — which the **RoPE patch** (`rope_patch.py`, real cos/sin, validated 3.6e-07) makes fullgraph-clean — **IN-PLACE**
+(`block.compile(fullgraph=True, dynamic=True)`, not reassignment, so hot-swap adapter tracking survives), with
+`cache_size_limit=512`. Verified on RTX 4000 Ada: SHORT/MED/LONG × zero/ghibli/cinematic swaps all **5.7–5.8s,
+RECOMPILE-FREE PASS ✅**, same steady-state speed as whole-forward compile (no cost), warmup ~352s. **This is the
+production compile recipe.**
 
 #### Recipe (root cause + flow below)
 

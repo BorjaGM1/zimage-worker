@@ -76,13 +76,33 @@ Stack: torch 2.7.0+cu128 / torchao 0.17 / diffusers 0.38 / peft 0.19.1 / transfo
 Throughput ≈ **616 img/hr** compiled → **$0.42/1k**. (Estimate had 450 img/hr / ~7–9s — real card is faster.)
 ⚠️ Cold-start compile is ~8.6 min: keep the pod warm (always-on), don't restart per request.
 
+### Varying-prompt recompile — the fix (2026-07-19, GATE CLOSED, `scripts/lora_rope_dynamic_verify.py`)
+
+**The problem:** production prompts vary in token length. With the plain in-place `pipe.transformer.compile()`,
+each new length **recompiles** (~6–8 min each on this card) — a showstopper. `dynamic=True` on that whole-forward
+compile does **not** fix it: reproduced a `RecompileError` at `transformer_z_image.py:957`, a
+`torch_dynamo_resume_in_forward` point. Root cause = the transformer's OUTER forward has `pad_sequence`/list
+ops that graph-break, and the resumed subgraph re-specializes on seq length. (The main graph handled length
+fine — warmup short→long didn't recompile; only the post-break region did.)
+
+**The fix (verified PASS):** don't compile the whole forward — compile the heavy **blocks**
+(`noise_refiner` + `context_refiner` + `layers`, 34 total), which the **RoPE patch** (`rope_patch.py`:
+real cos/sin instead of `view_as_complex`, numerically identical, validated 3.6e-07) makes fullgraph-clean so
+dynamic shapes propagate. Compile the blocks **IN-PLACE** (`block.compile(fullgraph=True, dynamic=True)`,
+NOT `ml[i]=torch.compile(...)`) so LoRA hot-swap adapter tracking survives. Set `torch._dynamo.config.cache_size_limit=512`.
+
+Measured on RTX 4000 Ada: **6 gens across SHORT(7w)/MED(17w)/LONG(50w) × zero/ghibli/cinematic swaps, all
+5.71–5.83s, `error_on_recompile=True` → RECOMPILE-FREE PASS ✅**, VRAM 13.9 GB. Warmup compile ~352s (faster
+than the whole-forward 516s — smaller graphs). Same steady-state speed as the whole-forward compile (~5.8s),
+so **no speed cost** for the fix. **This is the production compile recipe** — bake into `engine.py`.
+
 ## OPEN / pending (pre-ship)
 
 1. ~~**Measure RTX 4000 Ada**~~ ✅ **DONE 2026-07-19** — full fp8+LoRA+hotswap runs, **5.84s compiled**,
    16.2 GB VRAM, recompile-free PASS. $0.26/hr VERIFIED. See "Measured on RTX 4000 Ada" above.
-2. **Verify `dynamic=True` + varying prompts + hot-swap** stay recompile-free together (measured separately).
-   Still open — production prompts vary in length; without `dynamic=True` each new length recompiles (~8 min
-   on this card). Must confirm before shipping.
+2. ~~**Verify `dynamic=True` + varying prompts + hot-swap**~~ ✅ **DONE 2026-07-19 — GATE CLOSED.** See
+   "Varying-prompt recompile — the fix" below. `dynamic=True` ALONE is **not** enough (RoPE graph break
+   re-specializes); the RoPE patch + block-level fullgraph fixes it. **PASS**, recompile-free, 5.7–5.8s.
 3. A direct **compiled + trigger-word** styled image (quality is verified eager + compile-is-equivalent,
    but no single direct compiled-styled image captured yet).
 4. **The actual deploy:** GitHub repo (`BorjaGM1/zimage-worker`) → GH Actions → GHCR image; RunPod
