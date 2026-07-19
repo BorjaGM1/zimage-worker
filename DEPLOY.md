@@ -34,7 +34,7 @@ Consolidated deploy decisions as of 2026-07-19. See also: `README.md` (worker + 
 | Card | Secure $/hr | VRAM | fp8 (Ada+)? | Notes |
 |---|---|---|---|---|
 | RTX 2000 Ada | **$0.24** | 16 GB | ✅ | cheapest Ada; 16 GB just fits 13.9 GB. Low-bandwidth → slow. |
-| **RTX 4000 Ada** | **$0.26** | 20 GB | ✅ | **cheapest with headroom** — likely pick for min $/hr. Slow (~7–9s est). |
+| **RTX 4000 Ada** | **$0.26** | 20 GB | ✅ | **THE PICK — MEASURED** (2026-07-19): full fp8+LoRA+hotswap runs, **5.84s compiled** / ~13s eager, 16.2 GB VRAM, recompile-free swap PASS. |
 | RTX A5000 | $0.27 | 24 GB | ❌ Ampere | Batman's card, reliable; but bf16 (23 GB) risks OOM on 24 GB; fp8 fits but no speed. |
 | L4 | $0.39 | 24 GB | ✅ | Ada, low-power, slow. |
 | A40 | $0.44 | 48 GB | ❌ Ampere | roomy/reliable/High-stock, bf16 ~4.9s, no fp8 speed. |
@@ -49,21 +49,40 @@ Z-Image is **bandwidth-bound**, so a card's memory bandwidth ≈ its speed. The 
 but are low-bandwidth → **slow per image**. Whether that matters is 100% about utilization:
 
 - **Idle-heavy pod (few requests most of the day):** min $/hr wins → **RTX 4000 Ada $0.26/hr** (fp8, 20 GB).
-  ~**$187/mo** at 24/7 vs the 4090's ~**$500/mo**. A user waiting ~8s occasionally is fine. ← matches
-  Borja's "lower $/hr" goal.
-- **Pod that saturates at peak:** the slow card bottlenecks (~450 img/hr) → queue backs up → the **4090**
-  (2.6s, ~1400 img/hr) is better value, or scale to a 2nd pod.
+  ~**$187/mo** at 24/7 vs the 4090's ~**$500/mo**. **MEASURED: 5.84s/img compiled** (better than the
+  ~7–9s estimate), so a user waits ~6s — fine. ← matches Borja's "lower $/hr" goal. **And it's cheaper
+  per image too** ($0.42/1k vs the 4090's $0.50/1k) — it only loses on peak throughput.
+- **Pod that saturates at peak:** the slower card tops out at **~616 img/hr** (5.84s) → queue backs up →
+  the **4090** (2.6s, ~1385 img/hr) clears bursts faster, or scale to a 2nd RTX 4000 Ada.
 - Ampere cards (A5000/A40/3090): no fp8 speed, and bf16 is 23 GB (OOM-risky on 24 GB); not ideal.
 
-**Leaning: RTX 4000 Ada 20 GB ($0.26/hr) for a low/moderate-volume launch**, revisit to 4090 (or a 2nd
-pod) if it saturates.
+**DECISION: RTX 4000 Ada 20 GB ($0.26/hr) for launch** — measured, min $/hr AND min $/1k at low/moderate
+volume. Revisit to 4090 (or a 2nd pod) only if a single card saturates at peak.
+
+### Measured on RTX 4000 Ada (2026-07-19, pod `lwxfmn8ftwdr9q`, secure on-demand)
+
+Stack: torch 2.7.0+cu128 / torchao 0.17 / diffusers 0.38 / peft 0.19.1 / transformers 4.57, 8-step, fp8-dynamic.
+
+| Config | Latency (8-step) | Notes |
+|---|---|---|
+| **Compiled fp8+LoRA (steady state)** | **5.84s** | rock-steady across plain→ghibli→cinematic→zero→ghibli |
+| Recompile-free hot-swap | **PASS ✅** | `error_on_recompile=True` enforced across the swap matrix |
+| Eager fp8, plain (LoRA off) | 11.15s | |
+| Eager fp8 + ghibli LoRA | 12.99s | |
+| Eager fp8 + hot-swap cinematic | 12.92s | NO-RECOMPILE |
+| Compile warmup (one-time cold start) | ~516s (~8.6 min) | amortized on an always-on pod |
+| Peak VRAM (compiled) | 16.2 GB / 20 GB | ~4 GB headroom; eager was 13.9 GB |
+
+Throughput ≈ **616 img/hr** compiled → **$0.42/1k**. (Estimate had 450 img/hr / ~7–9s — real card is faster.)
+⚠️ Cold-start compile is ~8.6 min: keep the pod warm (always-on), don't restart per request.
 
 ## OPEN / pending (pre-ship)
 
-1. **Measure RTX 4000 Ada** (NEXT): confirm the full fp8+LoRA+hotswap stack actually runs on it, and the
-   REAL per-image latency (~7–9s is estimated from bandwidth, not measured). Turns $0.26/hr from hopeful
-   into verified. One capped pod.
+1. ~~**Measure RTX 4000 Ada**~~ ✅ **DONE 2026-07-19** — full fp8+LoRA+hotswap runs, **5.84s compiled**,
+   16.2 GB VRAM, recompile-free PASS. $0.26/hr VERIFIED. See "Measured on RTX 4000 Ada" above.
 2. **Verify `dynamic=True` + varying prompts + hot-swap** stay recompile-free together (measured separately).
+   Still open — production prompts vary in length; without `dynamic=True` each new length recompiles (~8 min
+   on this card). Must confirm before shipping.
 3. A direct **compiled + trigger-word** styled image (quality is verified eager + compile-is-equivalent,
    but no single direct compiled-styled image captured yet).
 4. **The actual deploy:** GitHub repo (`BorjaGM1/zimage-worker`) → GH Actions → GHCR image; RunPod
@@ -74,7 +93,7 @@ pod) if it saturates.
 
 | Card | $/hr | ~$/mo | speed | $/1k (8-step) |
 |---|---|---|---|---|
-| RTX 4000 Ada | $0.26 | ~$187 | ~7–9s (est) | ~$0.55–0.65 (est) |
+| **RTX 4000 Ada** | **$0.26** | **~$187** | **5.84s (measured)** | **~$0.42** |
 | RTX 4090 | $0.69 | ~$500 | 2.6s | $0.50 |
 
 (For reference: fal.ai hosted = ~$5/1k. Self-host is ~8–25× cheaper either way.)
