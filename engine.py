@@ -33,6 +33,16 @@ MAX_SIZE = int(os.getenv("ZIMAGE_MAX_SIZE", "1536"))
 MAX_STEPS = int(os.getenv("ZIMAGE_MAX_STEPS", "20"))
 MAX_IMAGES = int(os.getenv("ZIMAGE_MAX_IMAGES", "4"))
 
+# Supported aspect ratios → (w, h). All divisible by 16 (VAE x8 * patch 2) and held at ~1 MP so
+# quality/latency stay even across them (Z-Image Turbo is trained ~1024²). These are the ONLY
+# resolutions the prod pod warm-compiles at startup, so every real request is recompile-free.
+ASPECT_RATIOS = {
+    "16:9": (1344, 768),   # thumbnails
+    "1:1": (1024, 1024),   # profile pics / square
+    "9:16": (768, 1344),   # shorts / vertical
+}
+DEFAULT_ASPECT = os.getenv("ZIMAGE_ASPECT", "1:1")
+
 _pipe = None
 _lock = threading.Lock()
 
@@ -88,13 +98,24 @@ def generate(
     seed: int | None = None,
     num_images: int = 1,
     guidance_scale: float = DEFAULT_GUIDANCE,
+    aspect_ratio: str | None = None,
 ):
-    """Generate images. Returns (list[PIL.Image], meta dict). Raises on bad input."""
+    """Generate images. Returns (list[PIL.Image], meta dict). Raises on bad input.
+
+    aspect_ratio (one of ASPECT_RATIOS, e.g. "16:9"/"1:1"/"9:16") takes precedence over raw
+    width/height — it maps to a warm-compiled ÷16 ~1MP resolution so the request stays
+    recompile-free. Raw width/height remain for ad-hoc/scratch use.
+    """
     if not prompt or not str(prompt).strip():
         raise ValueError("prompt is required")
 
     pipe = load_pipeline()
-    w, h = _snap16(width), _snap16(height)
+    if aspect_ratio is not None:
+        if aspect_ratio not in ASPECT_RATIOS:
+            raise ValueError(f"unsupported aspect_ratio (expected one of {list(ASPECT_RATIOS)})")
+        w, h = ASPECT_RATIOS[aspect_ratio]
+    else:
+        w, h = _snap16(width), _snap16(height)
     n = max(1, min(int(num_images), MAX_IMAGES))
     s = max(1, min(int(steps), MAX_STEPS))
 
@@ -115,6 +136,7 @@ def generate(
     meta = {
         "width": w,
         "height": h,
+        "aspect_ratio": aspect_ratio,
         "steps": s,
         "guidance_scale": float(guidance_scale),
         "seed": seed,

@@ -52,6 +52,7 @@ def handler(job):
             negative_prompt=inp.get("negative_prompt"),
             width=inp.get("width", 1024),
             height=inp.get("height", 1024),
+            aspect_ratio=inp.get("aspect_ratio"),  # "16:9"/"1:1"/"9:16"; wins over width/height
             steps=inp.get("steps", 8),
             seed=inp.get("seed"),
             num_images=inp.get("num_images", 1),

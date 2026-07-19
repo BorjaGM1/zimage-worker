@@ -1,0 +1,15 @@
+{
+  "_comment": "v1 style catalog for the Batman image model (Z-Image Turbo). `file` and `rank` are auto-filled by scripts/lora_catalog_validate.py from the HF repo; `modules` count is reported there too. All Apache-2.0 (verified 2026-07-19). Default = base, no LoRA. trigger is injected into the prompt when the style is selected (null = always-on style, no trigger needed).",
+  "styles": {
+    "default":   {"label": "Default",     "repo": null,                                             "file": null, "trigger": null,               "license": "base"},
+    "portrait":  {"label": "Portrait",     "repo": "Shakker-Labs/AWPortrait-Z",                      "file": null, "trigger": null,               "license": "apache-2.0"},
+    "ghibli":    {"label": "Ghibli",       "repo": "Ttio2/Z-Image-Turbo-Ghibli-Style",               "file": null, "trigger": "Ghibli Style",     "license": "apache-2.0"},
+    "anime":     {"label": "Anime",        "repo": "Haruka041/z-image-anime-lora",                   "file": null, "trigger": "anime style",      "license": "apache-2.0"},
+    "cinematic": {"label": "Cinematic",    "repo": "renderartist/Technically-Color-Z-Image-Turbo",   "file": null, "trigger": "t3chnic4lly",      "license": "apache-2.0"},
+    "3d":        {"label": "3D Render",    "repo": "DK9/3D_MMORPG_style_z-image-turbo_lora",          "file": null, "trigger": null,               "license": "apache-2.0"},
+    "pixel":     {"label": "Pixel Art",    "repo": "tarn59/pixel_art_style_lora_z_image_turbo",       "file": null, "trigger": "Pixel art style.", "license": "apache-2.0"},
+    "oil":       {"label": "Oil Painting", "repo": "renderartist/Classic-Painting-Z-Image-Turbo-LoRA","file": null, "trigger": "class1cpa1nt",     "license": "apache-2.0"},
+    "sketch":    {"label": "Sketch",       "repo": "Ttio2/Z-Image-Turbo-pencil-sketch",              "file": null, "trigger": null,               "license": "apache-2.0"},
+    "sticker":   {"label": "Stickers",     "repo": "artificialguybr/STICKERS-REDMOND-ZIMAGETURBO",   "file": null, "trigger": "Sticker",          "license": "apache-2.0"}
+  }
+}
