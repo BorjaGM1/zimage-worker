@@ -46,8 +46,34 @@ Verified on a 4090:
    plain ~4.4s / styled ~5.1s (8 steps), ~3.3 / 3.8s (6 steps).
 
 **Net:** one card CAN do plain + LoRA + hot-swap reliably (eager, torch 2.7, quality perfect) — it's a
-speed-vs-simplicity choice, not a hard limit anymore. Backlog: recover compiled speed with switching
-(peft-git build post-#3234, or weight-toggle instead of disable/enable).
+speed-vs-simplicity choice, not a hard limit anymore.
+
+### Recovering COMPILED speed with LoRA switching — solved (Fable, recipe pending GPU verify)
+
+Root cause of the `... not in the list of present adapters: set()` under compile (confirmed from
+diffusers source): the **reassignment** `pipe.transformer = torch.compile(pipe.transformer)` makes the
+transformer an `OptimizedModule` (not a `ModelMixin`), so diffusers' adapter methods silently skip it →
+empty registry. (Corollary: our `disable_lora()` also silently no-op'd → the "plain 3.01s compiled" run
+was likely still LoRA-active — verify.)
+
+**Fix (HF-CI-tested "lora-fast" flow — and it uses fp8+hotswap on Flux, so precedented):**
+1. Compile **in place**: `pipe.transformer.compile(mode="default")` — NEVER reassign.
+2. After compile, the **ONLY** adapter op is `pipe.load_lora_weights(path, adapter_name="slot", hotswap=True)`.
+   Never `set_adapters` / `enable_lora` / `disable_lora` / `unload` / `delete` (they clobber the tensor
+   scaling `enable_lora_hotswap` installs → recompiles). `set_adapters(...,[0.0])` for "plain" is ALSO a trap.
+3. "Plain" mode = a **zero-LoRA** (real adapter, `lora_B=0` → identical to base) hot-swapped in like any
+   style. Make it target the **union** of all catalog LoRAs' modules (satisfies diffusers' "first adapter
+   must be a superset" rule too).
+
+Recipe:
+```
+startup:  enable_lora_hotswap(target_rank=64) → load zero-union "slot" → (fp8 quantize) → transformer.compile() → warmup
+per req:  load_lora_weights(style_or_zero, adapter_name="slot", hotswap=True)   # the ONLY op; swap = ms copy_
+```
+Validate with `torch._dynamo.config.patch(error_on_recompile=True)` across plain→A→B→plain + your
+resolution set; verify zero-LoRA==base parity + fp8+hotswap. If it holds: **one compiled card does fast
+plain + fast styled + hot-swap (~3s), no split, no eager penalty.** Refs: HF hotswapping guide, lora-fast
+blog, diffusers #9279 / PR #11322 / #12750.
 
 ## Recommended serving architecture
 
