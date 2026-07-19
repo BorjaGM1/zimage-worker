@@ -75,8 +75,29 @@ for k, v in info.items():
     miss = len(union - v["modules"])
     print(f"     {k:10s} has {len(v['modules']):3d}, missing {miss} of union", flush=True)
 
-# --- Phase 2: eager per-style samples (load fresh each; unload between) ---
-pipe = ZImagePipeline.from_pretrained(os.environ["ZIMAGE_MODEL_DIR"], torch_dtype=torch.bfloat16, low_cpu_mem_usage=False).to("cuda")
+# --- Phase 2: fp8 + hot-swap per-style samples (fits the 20 GB card; fp8 is visually lossless) ---
+# All styles share the same 240 modules, so the production recipe works directly: seed a zero-LoRA
+# (union of those 240, lora_B=0 → no-op "default"), fp8-quantize the base UNDER it (load-first-then-
+# quantize), then hot-swap each style into the one slot. target_rank = max catalog rank.
+import torch.nn as nn  # noqa: E402
+from safetensors.torch import save_file  # noqa: E402
+from torchao.quantization import (Float8DynamicActivationFloat8WeightConfig as D,  # noqa: E402
+                                  Float8WeightOnlyConfig as W, quantize_)
+
+seed_key = next(iter(info))
+seed_sd = load_file(f"{LD}/{seed_key}.safetensors")
+zero = {k: (torch.zeros_like(v) if (".lora_up." in k or ".lora_B." in k) else v.clone()) for k, v in seed_sd.items()}
+save_file(zero, f"{LD}/zero.safetensors")
+maxrank = max(v["rank"] for v in info.values())
+print(f"\n>> fp8 + hot-swap sampling (target_rank={maxrank})", flush=True)
+
+pipe = ZImagePipeline.from_pretrained(os.environ["ZIMAGE_MODEL_DIR"], torch_dtype=torch.bfloat16, low_cpu_mem_usage=False)
+pipe.enable_lora_hotswap(target_rank=maxrank)
+pipe.load_lora_weights(f"{LD}/zero.safetensors", adapter_name="slot")
+quantize_(pipe.transformer, D(),
+          filter_fn=lambda m, n: isinstance(m, nn.Linear) and min(m.in_features, m.out_features) >= 1024 and "lora_" not in n)
+quantize_(pipe.text_encoder, W())
+pipe.to("cuda")
 
 
 def gen(prompt, out, seed=42):
@@ -85,22 +106,18 @@ def gen(prompt, out, seed=42):
     img.save(f"/root/{out}.png")
 
 
-print("\n>> rendering samples...", flush=True)
+print(">> rendering samples...", flush=True)
 for key, meta in CATALOG.items():
     trig = meta.get("trigger")
     prompt = f"{trig}, {SUBJECT}" if trig else SUBJECT
     try:
+        # default = keep the zero-LoRA (no effect); styles = hot-swap in
         if meta.get("repo") and key in info:
-            pipe.load_lora_weights(f"{LD}/{key}.safetensors", adapter_name="s")
+            pipe.load_lora_weights(f"{LD}/{key}.safetensors", adapter_name="slot", hotswap=True)
         gen(prompt, f"val_{key}")
-        if meta.get("repo") and key in info:
-            pipe.unload_lora_weights()
         print(f"   {key:10s} ✅  prompt=\"{prompt[:60]}\"", flush=True)
     except Exception as e:
-        try:
-            pipe.unload_lora_weights()
-        except Exception:
-            pass
         print(f"   {key:10s} ❌ {type(e).__name__}: {str(e).splitlines()[0][:110]}", flush=True)
 
+print(">> VRAM=%.1fGB" % (torch.cuda.max_memory_allocated() / 1e9), flush=True)
 print("### DONE ###", flush=True)
