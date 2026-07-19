@@ -52,10 +52,26 @@ speed-vs-simplicity choice, not a hard limit anymore. Backlog: recover compiled 
 ## Recommended serving architecture
 
 **Now that fp8+LoRA composes (above), two viable shapes:**
-- **Simplest — one card, everything (eager fp8+LoRA, torch 2.7):** plain + styled + hot-swap on a
-  single 24 GB card, ~3.3–4.5s, quality perfect. ~$0.6–0.8/1k. No second pool, no 48 GB card.
-- **Fastest — split:** compiled fp8 plain-gen pool (torch 2.6, ~$0.34/1k) + eager LoRA pool (torch 2.7).
-  Two configs, max speed. Only worth it at volume where the plain-gen $/image dominates.
+- **Simplest — one card does everything (eager fp8+LoRA, torch 2.7):** plain + styled + hot-swap on a
+  single 24 GB card, ~3.3–4.5s (6–8 step), quality perfect. ~$0.6–0.8/1k. No second pool, no 48 GB card.
+- **Fastest — split:** compiled fp8 plain-gen pool (torch 2.6, **$0.34/1k, ~1.76s**) + eager LoRA pool
+  (torch 2.7, ~3.8s). Two configs.
+
+### Which shape? It's decided by the plain:LoRA traffic mix
+
+**Key insight: the split *only* speeds up PLAIN gens.** LoRA gens run at the **same eager speed (~3.8s)
+in BOTH setups** — because compile + LoRA-switching is fragile, so LoRAs run eager either way. The split's
+sole advantage is the compiled plain path (1.76s vs ~3.3s).
+
+| Traffic | One card (eager all) | Split (compiled plain + eager LoRA) | Winner |
+|---|---|---|---|
+| **Mostly LoRAs** | LoRA ~3.8s, plain ~3.3s | LoRA ~3.8s *(same!)*, plain 1.76s *(rare)* | **One card** — split only helps the rare plain gens, for 2× complexity |
+| **Mostly plain** | everything ~3.3–3.8s | plain 1.76s *(majority!)*, LoRA ~3.8s | **Split** — fast path covers most traffic |
+
+So **if LoRAs dominate, don't split** — one card wins (split adds complexity for ~no gain on the LoRA
+majority). Split only pays off when *plain* generation dominates. The real LoRA-speed lever for a
+LoRA-heavy workload is **fixing compile+LoRA-switching** (backlog: peft-git post-#3234, or weight-toggle
+instead of disable/enable) → compiled LoRA ~3.01s vs eager 4.4s, a ~30% win on the majority.
 
 (Superseded: the earlier "bf16-only LoRA pool" is no longer necessary — fp8+LoRA works via the reorder.)
 
