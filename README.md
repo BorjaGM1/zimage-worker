@@ -64,12 +64,16 @@ Goal: lowest $/1k at equal quality. All configs quality-A/B'd against the bf16 b
 - **6 steps** — visually equivalent to 8, **+30%**. (4 steps still good but the denoise path drifts.)
 - VAE compile — small, folded in.
 
-**Dead end: `torch.compile(mode="max-autotune")`** — thrashed 17 min without converging, the known
-**complex-RoPE compile bug** ([diffusers #12668](https://github.com/huggingface/diffusers/issues/12668)):
-Z-Image's attention uses `torch.view_as_complex`/`torch.polar` RoPE, which TorchInductor can't codegen
-→ graph breaks + recompile per prompt-length. `mode="default"` works and captures the wins above.
-Unlocking max-autotune (est. +10–25% more) needs the RoPE rewrite (real-valued rotation + fixed-length
-prompt padding) — see backlog.
+**Dead end (fully explored): `torch.compile(mode="max-autotune")`.** It first thrashed on the
+**complex-RoPE compile bug** ([diffusers #12668](https://github.com/huggingface/diffusers/issues/12668):
+`view_as_complex`/`polar` RoPE, TorchInductor can't codegen → graph breaks). We wrote the
+**real-valued RoPE patch** (`scripts/rope_patch.py`, validated identical: unit diff 3.6e-07, images
+identical) which **unlocks `fullgraph=True`** (34/34 blocks compile clean). But the payoff didn't
+materialize: max-autotune-no-cudagraphs measured **4.699s vs default 4.767s = ~1.4%** (A40), far below
+the hoped +10–25% — because Z-Image is **memory-bandwidth-bound** (max-autotune tunes *compute* kernels)
+and `dynamic=True` (needed for variable prompt lengths) constrains it. **Verdict: not worth deploying.**
+`mode="default"` captures the compile wins. The RoPE patch is kept (fullgraph-ready) but off by default.
+(max-autotune also needs `-no-cudagraphs` — plain max-autotune errors on the diffusion loop's buffer reuse.)
 
 **Net: original A40 bf16 $0.60/1k → 4090 fp8-dynamic + 6 steps ~$0.34/1k secure (~$0.17 community)** —
 roughly halved, equal quality, and 12.6 GB fits cheap 16 GB Ada cards.
@@ -202,10 +206,9 @@ Errors are sanitized (`{"error": "..."}`) — no internal paths/model ids leaked
 - ✅ Done: e2e validation, dep-stack pinning, throughput+VRAM (A40/4090/Blackwell), fp8 A/B (lossless),
   **fp8-dynamic + 6-step optimization pass** (~$0.34/1k secure), prompt-craft, DoF control.
 - ✅ Confirmed dead: batching (compute-bound), 2 instances/GPU, SDPA/flash fiddling, TF32.
-- **RoPE rewrite → unlock max-autotune** (est. +10–25%): replace the complex-tensor RoPE
-  (`transformer_z_image.py` attn processor: `view_as_complex(x)*freqs_cis`) with the identical
-  real-valued cos/sin rotation, + pad prompt embeds to a fixed length (kill dynamic shapes), then
-  `fullgraph=True, mode="max-autotune"`. Zero quality risk (identical math). **Needs GPU validation loop.**
+- ~~RoPE rewrite → unlock max-autotune~~ **DONE + measured: ~1.4% only (dud).** RoPE patch works
+  (`rope_patch.py`, fullgraph-ready, validated) but max-autotune doesn't help this bandwidth-bound
+  model. Kept off by default; don't chase further.
 - **Cheaper-card sweep**: fp8-dynamic fits 12.6 GB → a 16–20 GB Ada card (RTX 4000 Ada ~$0.20, 4080 16GB)
   could undercut the 4090 $/hr. Just re-run `bench.py QUANT=dyn_fp8` on each.
 - Stage overlap (text-encode/VAE of adjacent jobs on a side stream) — est. +5–12%.
