@@ -48,7 +48,21 @@ Verified on a 4090:
 **Net:** one card CAN do plain + LoRA + hot-swap reliably (eager, torch 2.7, quality perfect) — it's a
 speed-vs-simplicity choice, not a hard limit anymore.
 
-### Recovering COMPILED speed with LoRA switching — solved (Fable, recipe pending GPU verify)
+### Recovering COMPILED speed with LoRA switching — SOLVED + VERIFIED (2026-07-19, `scripts/lora_compile_verify.py`)
+
+**Verified on a 4090:** in-place compile + hot-swap-only + zero-LoRA → swap plain→ghibli→cinematic→plain→ghibli
+all at **~2.6s (8-step)** with **`RECOMPILE-FREE SWITCHING: PASS`** (`error_on_recompile=True` enforced). Our 3
+test LoRAs target the same 240 modules (`same:True`), so no union needed. Warmup compile ~6.5 min (one-time).
+So **one compiled fp8 card does plain + all styles + hot-swap at ~2–2.6s, recompile-free** — no split, no eager
+penalty, ~$0.38–0.50/1k. Quality already proven in the eager fp8+LoRA run (styles == bf16; compile doesn't change output).
+
+⚠️ **Production caveat (verified as a real gotcha):** varying prompt *lengths* trigger recompiles (orthogonal to
+LoRA swaps — the fixed-prompt swap matrix was recompile-free; a batch of different trigger prompts blew a 15-min
+timeout, each recompile ~6 min). **Compile with `dynamic=True`** (or pad prompt embeds to fixed length) in
+production so variable prompts don't recompile. The `dynamic=True` + varying-prompt + hot-swap combo is
+Fable-endorsed but not yet measured together — verify before shipping.
+
+#### Recipe (root cause + flow below)
 
 Root cause of the `... not in the list of present adapters: set()` under compile (confirmed from
 diffusers source): the **reassignment** `pipe.transformer = torch.compile(pipe.transformer)` makes the
