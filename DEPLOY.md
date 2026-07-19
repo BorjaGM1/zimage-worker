@@ -1,0 +1,80 @@
+# Deploy plan + cost analysis (Z-Image worker)
+
+Consolidated deploy decisions as of 2026-07-19. See also: `README.md` (worker + optimization),
+`LORAS.md` (LoRA serving), `PROMPTING.md`. **Not deployed yet** — this is the plan.
+
+## The deploy config (all measured/verified on-pod)
+
+- **Model:** Z-Image Turbo, diffusers 0.38 `ZImagePipeline`. **8 steps** (Borja's call — quality;
+  6 steps is ~25% cheaper but only quality-verified on plain portraits, NOT across styles/hard cases),
+  `guidance_scale=0.0`, dims ÷16, bf16.
+- **fp8-dynamic quant** (torchao): `Float8DynamicActivationFloat8WeightConfig` on the DiT (skip Linear
+  `min(in,out)<1024` and `"lora_" not in name`), `Float8WeightOnlyConfig` on the text encoder. → ~12.6 GB,
+  real fp8-matmul speedup **on Ada+ only** (Ampere gets VRAM savings but no speed).
+- **LoRA stack (required for LoRAs):** torch **2.7**+cu128 / torchao **0.17** / peft 0.19.1 / diffusers 0.38.
+  (diffusers gates LoRA behind torchao>0.16 → forces torch 2.7. This stack runs fp8 slightly slower than
+  the torch-2.6 LoRA-less stack: ~2.6s vs 2.21s at 8-step.)
+- **LoRA serving (verified recipe):** load LoRA on bf16 FIRST → `quantize_` (guard `lora_`) → **in-place
+  compile** `pipe.transformer.compile(mode="default")` (NEVER reassign) → after compile the ONLY adapter
+  op is `load_lora_weights(..., hotswap=True)`. "Plain" = a **zero-LoRA** (`lora_B=0`). Recompile-free
+  switching verified (`error_on_recompile` PASS). Use **`dynamic=True`** on compile for varying prompt
+  lengths (pending combined verify). Full detail in `LORAS.md`.
+
+**Measured speed (4090, fp8+LoRA compiled, 8-step): ~2.6s/img** (≈2s at 6-step). Quality == bf16.
+**One compiled card does plain + all styles + hot-swap** — no split, no separate bf16 pool needed.
+
+## Pricing constraints (Borja, 2026-07-19)
+
+- **Secure on-demand only.** No committed/reserved (can't commit to a term). No Community/spot (won't
+  accept the reliability risk). So we pay the full secure on-demand rate, and **the goal is lowest $/hr**
+  for the always-on pod (not lowest $/image), assuming the pod is idle-heavy (paying for availability).
+
+## Real secure on-demand prices (RunPod API, 2026-07-19) — cards that fit
+
+| Card | Secure $/hr | VRAM | fp8 (Ada+)? | Notes |
+|---|---|---|---|---|
+| RTX 2000 Ada | **$0.24** | 16 GB | ✅ | cheapest Ada; 16 GB just fits 13.9 GB. Low-bandwidth → slow. |
+| **RTX 4000 Ada** | **$0.26** | 20 GB | ✅ | **cheapest with headroom** — likely pick for min $/hr. Slow (~7–9s est). |
+| RTX A5000 | $0.27 | 24 GB | ❌ Ampere | Batman's card, reliable; but bf16 (23 GB) risks OOM on 24 GB; fp8 fits but no speed. |
+| L4 | $0.39 | 24 GB | ✅ | Ada, low-power, slow. |
+| A40 | $0.44 | 48 GB | ❌ Ampere | roomy/reliable/High-stock, bf16 ~4.9s, no fp8 speed. |
+| RTX 3090 | $0.46 | 24 GB | ❌ Ampere | bf16 ~4.3s. |
+| A6000 | $0.49 | 48 GB | ❌ Ampere | |
+| **RTX 4090** | $0.69 | 24 GB | ✅ | **fastest (2.6s), best $/image ($0.50/1k)**, but priciest $/hr + Low stock. |
+| RTX 5090 | $0.99 | 32 GB | ✅ Blackwell | more bandwidth/$; ~$0.40/1k *possible* but needs cu128 + fp8-on-sm120 unverified. |
+
+## Card decision — driven by traffic shape
+
+Z-Image is **bandwidth-bound**, so a card's memory bandwidth ≈ its speed. The cheap Ada cards keep fp8
+but are low-bandwidth → **slow per image**. Whether that matters is 100% about utilization:
+
+- **Idle-heavy pod (few requests most of the day):** min $/hr wins → **RTX 4000 Ada $0.26/hr** (fp8, 20 GB).
+  ~**$187/mo** at 24/7 vs the 4090's ~**$500/mo**. A user waiting ~8s occasionally is fine. ← matches
+  Borja's "lower $/hr" goal.
+- **Pod that saturates at peak:** the slow card bottlenecks (~450 img/hr) → queue backs up → the **4090**
+  (2.6s, ~1400 img/hr) is better value, or scale to a 2nd pod.
+- Ampere cards (A5000/A40/3090): no fp8 speed, and bf16 is 23 GB (OOM-risky on 24 GB); not ideal.
+
+**Leaning: RTX 4000 Ada 20 GB ($0.26/hr) for a low/moderate-volume launch**, revisit to 4090 (or a 2nd
+pod) if it saturates.
+
+## OPEN / pending (pre-ship)
+
+1. **Measure RTX 4000 Ada** (NEXT): confirm the full fp8+LoRA+hotswap stack actually runs on it, and the
+   REAL per-image latency (~7–9s is estimated from bandwidth, not measured). Turns $0.26/hr from hopeful
+   into verified. One capped pod.
+2. **Verify `dynamic=True` + varying prompts + hot-swap** stay recompile-free together (measured separately).
+3. A direct **compiled + trigger-word** styled image (quality is verified eager + compile-is-equivalent,
+   but no single direct compiled-styled image captured yet).
+4. **The actual deploy:** GitHub repo (`BorjaGM1/zimage-worker`) → GH Actions → GHCR image; RunPod
+   **network volume** for the ~33 GB weights (`download_weights.py`); create the pod; wire into voicer as a
+   new provider (mirror Batman/CosyVoice); pick the surface (dashboard vs paid API). Nothing deployed yet.
+
+## Cost summary (secure on-demand, always-on 24/7)
+
+| Card | $/hr | ~$/mo | speed | $/1k (8-step) |
+|---|---|---|---|---|
+| RTX 4000 Ada | $0.26 | ~$187 | ~7–9s (est) | ~$0.55–0.65 (est) |
+| RTX 4090 | $0.69 | ~$500 | 2.6s | $0.50 |
+
+(For reference: fal.ai hosted = ~$5/1k. Self-host is ~8–25× cheaper either way.)
