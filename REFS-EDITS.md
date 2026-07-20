@@ -235,6 +235,25 @@ maybe co-residency with Z-Image on a bigger single card, or own cheap pod, or se
 (2) re-aim ★distillation [BOR-34] at klein (its style drift is small — a klein style-LoRA per catalog
 style would close it); (3) 2511-via-Nunchaku retest = low-priority backlog.
 
+## klein PHASE-2 GRID (2026-07-20, DONE — artifact "klein-phase2"; A5000 $0.27/hr, 21 cells, median 5.8s)
+
+Borja's gap-check answered — the full edit feature-set, all PASS or better:
+- **Poses (6/6)**: sitting/reading, running side-view, from-behind, laughing close-up, jump, bicycle —
+  full re-synthesis with identity + style intact. The real identity test, passed.
+- **Catalog restyle in place (4/4)**: ghibli→3D/pixel/oil all convert cleanly; ghibli→PHOTOREAL is
+  remarkable (real boy, same outfit/scene; age reads younger — minor drift).
+- **Other source styles (4/4)**: 3D char and pixel char as SOURCES hold identity+style into new
+  scenes; photoreal pose change works. Identity is style-agnostic.
+- **Local edits (3/3)**: satchel removal is surgical (everything else pixel-faithful), umbrella+rain
+  add works, smile edit works.
+- **Multi-ref (2/2)**: char + scene photo composes correctly (minor outfit drift from scene ref);
+  char + style exemplar works.
+- **Chain (graceful)**: hop-2 identity stays PERFECT (vs Qwen's total replacement); only instruction
+  adherence drifts (added rain to market instead of moving streets). Star-pattern still recommended,
+  but chain is not catastrophic on klein.
+- **Ampere datapoint**: 5.8s median on an A5000 at $0.27/hr — klein needs no fp8/Ada tricks; the
+  CHEAPEST 24GB cards serve it. Edit-capacity economics ≈ $0.27/hr per ~600 edits/hr.
+
 ## Verdict
 
 Turbo stays the spine. Ship refs/edits ADDITIVELY on the same pod (img2img → inpaint → CN lite);
