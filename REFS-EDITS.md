@@ -218,7 +218,7 @@ Qwen always got backwards). **3.7s median/edit (range 3.7–5.6s), 18.6GB VRAM r
 4 steps, zero optimization work.** Enriched char-block prompt further improves detail fidelity
 (eye color, freckles) — worth using in prod. Style caveat: renders our boy slightly cuter/rounder
 than the exact LoRA look — "close ghibli-family", identity unmistakable; style-anchor img2img pass
-or a klein LoRA can close the残gap.
+or a klein LoRA can close the gap.
 
 DNFs (all recorded in validation/bakeoff/): **Qwen-2511 Q4 GGUF wedges at denoise step 0 under
 diffusers 0.39** (2/2 quant providers — unsloth + vantagewithai; 19.5GB on GPU, 11% util, PCIe/dequant
