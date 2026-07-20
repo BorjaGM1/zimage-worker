@@ -1,0 +1,88 @@
+{
+ "cells": [
+  {
+   "file": "qid_ghibli_3.png",
+   "group": "identity_ghibli",
+   "prompt": "Keep the same boy character and the same art style, but place him hiking through a snowy mountain pass. Full body.",
+   "seed": 42,
+   "secs": 59.8,
+   "load_secs": 22.2,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qid_ghibli_4.png",
+   "group": "identity_ghibli",
+   "prompt": "Keep the same boy character and the same art style, but place him sitting by a campfire in a dark forest. Full body.",
+   "seed": 42,
+   "secs": 60.2,
+   "load_secs": 22.1,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qid_real_0.png",
+   "group": "identity_real",
+   "prompt": "Keep the same boy and the photorealistic style, but place him walking through a busy night market lit by paper lanterns. Full body.",
+   "seed": 42,
+   "secs": 60.1,
+   "load_secs": 22.4,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qid_real_1.png",
+   "group": "identity_real",
+   "prompt": "Keep the same boy and the photorealistic style, but place him standing on a rainy city street at night with neon reflections. Full body.",
+   "seed": 42,
+   "secs": 60.3,
+   "load_secs": 22.3,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qex_real_to_ghibli.png",
+   "group": "exemplar",
+   "prompt": "Redraw the boy from image 1 in the art style of image 2, keeping his pose and the meadow scene.",
+   "seed": 42,
+   "secs": 68.7,
+   "load_secs": 23.1,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qrs_ghibli_to_3d.png",
+   "group": "prompt_restyle",
+   "prompt": "Repaint this image in a polished 3D rendered video-game art style, keeping the same boy, pose and meadow scene.",
+   "seed": 42,
+   "secs": 59.9,
+   "load_secs": 22.3,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qchain_0.png",
+   "group": "chain",
+   "prompt": "Keep the same boy character and the same art style, but place him walking through a busy night market lit by paper lanterns. Full body.",
+   "seed": 42,
+   "secs": 60.1,
+   "load_secs": 22.5,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qchain_1.png",
+   "group": "chain",
+   "prompt": "Keep the same boy character and the same art style, but place him standing on a rainy city street at night with neon reflections. Full body.",
+   "seed": 42,
+   "secs": 59.9,
+   "load_secs": 22.4,
+   "vram_gb": 19.09
+  },
+  {
+   "file": "qchain_2.png",
+   "group": "chain",
+   "prompt": "Keep the same boy character and the same art style, but place him standing on a beach at sunset. Full body.",
+   "seed": 42,
+   "secs": 60.1,
+   "load_secs": 22.4,
+   "vram_gb": 19.09
+  }
+ ],
+ "cfg": 1.0,
+ "steps": 8,
+ "vram_gb": 19.09
+}

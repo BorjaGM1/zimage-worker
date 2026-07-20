@@ -1,0 +1,444 @@
+{
+ "cells": [
+  {
+   "file": "warm_short.png",
+   "group": "warmup",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "a red apple on a wooden table",
+   "seed": 1,
+   "secs": 48.42
+  },
+  {
+   "file": "warm_long.png",
+   "group": "warmup",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, walking through a busy night market lit by paper lanterns, full body",
+   "seed": 1,
+   "secs": 2.54
+  },
+  {
+   "file": "base_ghibli.png",
+   "group": "base",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.55
+  },
+  {
+   "file": "base_real.png",
+   "group": "base",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.55
+  },
+  {
+   "file": "restyle_3d_s30.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.3,
+   "steps": 8,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.27
+  },
+  {
+   "file": "restyle_3d_s50.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.5,
+   "steps": 8,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.57
+  },
+  {
+   "file": "restyle_3d_s70.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.7,
+   "steps": 8,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.15
+  },
+  {
+   "file": "restyle_3d_s90.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.9,
+   "steps": 8,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.74
+  },
+  {
+   "file": "restyle_pixel_s30.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "pixel",
+   "strength": 0.3,
+   "steps": 8,
+   "prompt": "Pixel art style., a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.27
+  },
+  {
+   "file": "restyle_pixel_s50.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "pixel",
+   "strength": 0.5,
+   "steps": 8,
+   "prompt": "Pixel art style., a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.56
+  },
+  {
+   "file": "restyle_pixel_s70.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "pixel",
+   "strength": 0.7,
+   "steps": 8,
+   "prompt": "Pixel art style., a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.15
+  },
+  {
+   "file": "restyle_pixel_s90.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "pixel",
+   "strength": 0.9,
+   "steps": 8,
+   "prompt": "Pixel art style., a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.75
+  },
+  {
+   "file": "restyle_oil_s30.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "oil",
+   "strength": 0.3,
+   "steps": 8,
+   "prompt": "class1cpa1nt, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.27
+  },
+  {
+   "file": "restyle_oil_s50.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "oil",
+   "strength": 0.5,
+   "steps": 8,
+   "prompt": "class1cpa1nt, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.57
+  },
+  {
+   "file": "restyle_oil_s70.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "oil",
+   "strength": 0.7,
+   "steps": 8,
+   "prompt": "class1cpa1nt, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.17
+  },
+  {
+   "file": "restyle_oil_s90.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "oil",
+   "strength": 0.9,
+   "steps": 8,
+   "prompt": "class1cpa1nt, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.76
+  },
+  {
+   "file": "restyle_anime_s30.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "anime",
+   "strength": 0.3,
+   "steps": 8,
+   "prompt": "anime style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.27
+  },
+  {
+   "file": "restyle_anime_s50.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "anime",
+   "strength": 0.5,
+   "steps": 8,
+   "prompt": "anime style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.57
+  },
+  {
+   "file": "restyle_anime_s70.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "anime",
+   "strength": 0.7,
+   "steps": 8,
+   "prompt": "anime style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.16
+  },
+  {
+   "file": "restyle_anime_s90.png",
+   "group": "restyle",
+   "kind": "img2img",
+   "style": "anime",
+   "strength": 0.9,
+   "steps": 8,
+   "prompt": "anime style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.77
+  },
+  {
+   "file": "variation_seed7.png",
+   "group": "variation",
+   "kind": "img2img",
+   "style": "ghibli",
+   "strength": 0.4,
+   "steps": 8,
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 7,
+   "secs": 1.58
+  },
+  {
+   "file": "variation_seed99.png",
+   "group": "variation",
+   "kind": "img2img",
+   "style": "ghibli",
+   "strength": 0.4,
+   "steps": 8,
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 99,
+   "secs": 1.59
+  },
+  {
+   "file": "photo_cine_s50.png",
+   "group": "photo_restyle",
+   "kind": "img2img",
+   "style": "cinematic",
+   "strength": 0.5,
+   "steps": 8,
+   "prompt": "t3chnic4lly, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.56
+  },
+  {
+   "file": "photo_cine_s80.png",
+   "group": "photo_restyle",
+   "kind": "img2img",
+   "style": "cinematic",
+   "strength": 0.8,
+   "steps": 8,
+   "prompt": "t3chnic4lly, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.46
+  },
+  {
+   "file": "steps_3d_s35_n8.png",
+   "group": "steps",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.35,
+   "steps": 8,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 1.27
+  },
+  {
+   "file": "steps_3d_s35_n16.png",
+   "group": "steps",
+   "kind": "img2img",
+   "style": "3d",
+   "strength": 0.35,
+   "steps": 16,
+   "prompt": "a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.16
+  },
+  {
+   "file": "consist_ghibli_0.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.58,
+   "scene": 0
+  },
+  {
+   "file": "consist_real_0.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing in a sunlit meadow, full body",
+   "seed": 42,
+   "secs": 2.6,
+   "scene": 0
+  },
+  {
+   "file": "consist_ghibli_1.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, walking through a busy night market lit by paper lanterns, full body",
+   "seed": 42,
+   "secs": 2.59,
+   "scene": 1
+  },
+  {
+   "file": "consist_real_1.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, walking through a busy night market lit by paper lanterns, full body",
+   "seed": 42,
+   "secs": 2.58,
+   "scene": 1
+  },
+  {
+   "file": "consist_ghibli_2.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing on a rainy city street at night, neon reflections, full body",
+   "seed": 42,
+   "secs": 2.59,
+   "scene": 2
+  },
+  {
+   "file": "consist_real_2.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing on a rainy city street at night, neon reflections, full body",
+   "seed": 42,
+   "secs": 2.56,
+   "scene": 2
+  },
+  {
+   "file": "consist_ghibli_3.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing on a beach at sunset, full body",
+   "seed": 42,
+   "secs": 2.56,
+   "scene": 3
+  },
+  {
+   "file": "consist_real_3.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, standing on a beach at sunset, full body",
+   "seed": 42,
+   "secs": 2.56,
+   "scene": 3
+  },
+  {
+   "file": "consist_ghibli_4.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, hiking through a snowy mountain pass, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 4
+  },
+  {
+   "file": "consist_real_4.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, hiking through a snowy mountain pass, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 4
+  },
+  {
+   "file": "consist_ghibli_5.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, reading in a cozy library interior, warm lamplight, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 5
+  },
+  {
+   "file": "consist_real_5.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, reading in a cozy library interior, warm lamplight, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 5
+  },
+  {
+   "file": "consist_ghibli_6.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, walking down a futuristic spaceship corridor, full body",
+   "seed": 42,
+   "secs": 2.58,
+   "scene": 6
+  },
+  {
+   "file": "consist_real_6.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, walking down a futuristic spaceship corridor, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 6
+  },
+  {
+   "file": "consist_ghibli_7.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "ghibli",
+   "prompt": "Ghibli Style, a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, sitting by a campfire in a dark forest, full body",
+   "seed": 42,
+   "secs": 2.58,
+   "scene": 7
+  },
+  {
+   "file": "consist_real_7.png",
+   "group": "consistency",
+   "kind": "t2i",
+   "style": "zero",
+   "prompt": "photorealistic photo of a young boy adventurer with messy chestnut hair, a round freckled face, bright green eyes, wearing a red scarf, a mustard-yellow jacket with brass buttons, and a brown leather satchel, sitting by a campfire in a dark forest, full body",
+   "seed": 42,
+   "secs": 2.57,
+   "scene": 7
+  }
+ ],
+ "recompiled": [],
+ "vram_gb": 14.2
+}

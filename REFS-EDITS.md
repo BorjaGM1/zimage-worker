@@ -122,6 +122,60 @@ product-impractical. Zero-shot identity from one image is the real requirement.
 Then wire: worker params (reference_image, mode, strength, mask) → server.py → zimage_client →
 worker → API/UI (reuse the existing ref-upload UI we currently hide for Batman).
 
+## Stack findings from phase A (2026-07-20, 4090 scratch pod z7sp45eb3huxrl)
+
+- **`ZImageImg2ImgPipeline` is in STABLE diffusers 0.39.0** — no git-main needed. git-main is
+  actually UNINSTALLABLE with our stack (requires huggingface_hub>=1.23; transformers 4.x needs <1.0).
+  0.39.0 + transformers 4.57.6 + torch 2.7/torchao 0.17/peft 0.19.1 coexist cleanly.
+- **⚠️ NEVER `from_pipe` with the quantized stack.** `ZImageImg2ImgPipeline.from_pipe(pipe)` mutates
+  the shared fp8-quantized text encoder: every later encode (even on the ORIGINAL t2i pipe) crashes
+  with `expected mat1 and mat2 to have the same dtype: float != c10::BFloat16` inside Qwen3 forward,
+  and it duplicates ~2GB VRAM despite reporting shared modules. Bisected 2026-07-20 (4-variant + 4-variant
+  rounds: rope/LoRA/DiT-quant/compile all innocent; from_pipe reproduces it 2/2; components-path passes).
+  **FIX: `i2i = ZImageImg2ImgPipeline(**pipe.components)`** — shares everything, adds 0 VRAM, and the
+  full prod recipe (TE-fp8 + DiT-fp8 + RoPE patch + block compile + hotswap) then passes with a real
+  img2img call. TE-fp8 itself is NOT a 0.39 casualty — earlier suspicion withdrawn.
+
+
+## Phase A RESULTS (2026-07-20, DONE — grid artifact "phase-a-img2img")
+
+- **img2img on the prod stack: FULL PASS.** Recompile-free against the t2i-compiled blocks (44 gens,
+  error_on_recompile enforced), **VRAM 14.2GB — identical to t2i-only** (img2img costs nothing),
+  ~2.6s/img on 4090. Pipeline from **stable diffusers 0.39.0**.
+- **Catalog restyle works better than hoped: sweet spot ~0.5 strength** (not 0.7) — ghibli→3D at 0.5
+  is a COMPLETE style conversion keeping pose/outfit/satchel/scene/eyes. 0.9 = "different actor."
+  Pixel at 0.7 = same kid in pixel art. Steps 8 vs 16 at low strength: minor difference.
+- **Prompt-only consistency (stylized) is STRONG** — better than the ~70-80% estimate: the 8-scene
+  ghibli row reads as the same boy nearly every frame (char block + style LoRA + fixed seed).
+  Ghibli-class channels get usable consistency TODAY with zero refs.
+- **Photoreal confirms the gap**: same char block → different ginger kid per scene. This is the hole
+  only an edit model fills.
+
+## Phase B RESULTS (2026-07-20, DONE — grid artifact "phase-b-qwen-edit"; Q4_K_M + Lightning-8step + cfg1, the CHEAPEST config — quality ladder untested)
+
+- **Photoreal identity: STRONG WIN.** base_real → night market / rainy street = visibly the SAME kid
+  (face, outfit, satchel) in a fully re-rendered scene. Qwen-Edit solves photoreal char consistency
+  even at Q4+Lightning.
+- **Stylized (our ghibli LoRA) identity in NEW scenes: FAILS at this config.** Scene change forces a
+  full re-render and Qwen's anime prior takes over: different kid, different outfit, house-anime style
+  (night market cell), or a completely different cartoon (snowy cell). "Keep the same art style"
+  instruction not honored. UNTESTED remedies: Q6/bf16, 40-step + true CFG (no Lightning), prompt
+  engineering, and the ★distillation LoRAs ([BOR-34]) — do NOT write Qwen off for stylized yet.
+- **Restyle-in-place (same scene) works even for stylized**: ghibli→"3D render style" kept the boy,
+  outfit, pose, meadow — a credible rival to img2img for same-scene restyles (img2img still nails OUR
+  exact LoRA aesthetic; Qwen gives generic-3D but keeps identity harder).
+- **Exemplar style transfer ("style of image 2"): WEAK at this config** — went kawaii-chibi, not our
+  ghibli. Consistent with the stylized-drift failure above.
+- **Chain vs star: chain is DEAD** — by hop 3 a completely different character (salmon hair, school
+  uniform). Star-only confirmed as a hard product rule.
+- **Ops findings:** GGUF Q4 loads in ~16-22s; Lightning LoRA loads onto GGUF fine; **repeated pipe()
+  calls under enable_model_cpu_offload WEDGE after ~3 calls** (silent hang, 2/2 repro) → workaround =
+  process-per-edit (22s load + 60s edit each, rock solid). Peak VRAM 19.09GB (offload, 1024²) —
+  meaning a 24GB card CAN serve Qwen-Edit alone, but **co-residency with our 14.2GB Z-Image stack
+  does NOT fit 32GB** (Q4 13GB + TE + activations ≈ 19-20GB working set). Revised hosting shapes:
+  two pods (t2i $0.26 + edit 24GB-class) OR 48GB Ada single pod OR serverless edit. The "32GB
+  sweet spot" from the pre-measurement section is dead.
+
 ## Verdict
 
 Turbo stays the spine. Ship refs/edits ADDITIVELY on the same pod (img2img → inpaint → CN lite);
