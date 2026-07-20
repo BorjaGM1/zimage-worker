@@ -1,7 +1,10 @@
 # Reference images / editing on Z-Image — research + plan (2026-07-20)
 
-Research (Grok web sweep + primary sources) into ref/edit capability for the Batman image model.
-Trigger: users want refs mostly for **character / environment consistency**.
+Research (Grok web sweep + primary sources + follow-up product discussion) into ref/edit
+capability for the Batman image model.
+Trigger: users want refs mostly for **character / environment consistency** — and characters are
+**per-video ephemeral** (each video uses different chars), so per-character LoRA training is
+product-impractical. Zero-shot identity from one image is the real requirement.
 
 ## The ecosystem, verified
 
@@ -17,42 +20,112 @@ Trigger: users want refs mostly for **character / environment consistency**.
 - **diffusers support**: `ZImageControlNetPipeline` + `ZImageControlNetInpaintPipeline` +
   `ZImageImg2ImgPipeline` + `ZImageInpaintPipeline` exist on diffusers **git main** (newer than our
   pinned 0.38; undocumented, test gaps; known CFG>1 bug is irrelevant — Turbo runs guidance 0).
-- **No identity path exists**: no IP-Adapter/InstantID/PuLID for Z-Image at all. True instruction
-  editing ("remove the hat", no mask) = Qwen-Image-Edit (~20GB-class, 2nd pod) or wait for Edit/Omni.
+  Same weights we already run — new pipeline code only.
+- **No identity path exists on Z-Image**: no IP-Adapter/InstantID/PuLID at all, and prompt-only
+  consistency is coarse (see below). True zero-shot identity = a second model (Qwen-Image-Edit).
 - The YouTube tutorial (watch?v=-Ored0FLKl0) = ComfyUI walkthrough of the Fun Union ControlNet
   (structural ref), with Florence-2 (text→mask auto-masking) + QoL nodes around it.
+
+## Prompt-only character consistency (measured expectations, to be validated)
+
+- Same prompt + same seed = deterministic identical image; **seed does NOT survive pose/scene
+  changes** (seed fixes initial noise; new prompt → new trajectory). Community confirms.
+- Detailed "character block" prompt (hair/outfit/palette/build spelled out): **coarse attributes
+  hold, exact face redraws** — "same casting call, different actor."
+- Style decides the ceiling: stylized chars (anime/ghibli/3d/pixel — identity = costume/palette/
+  silhouette) read as "same character" maybe ~70–80% of the time; photoreal faces ~40–60%
+  (eyeball estimates — the consistency grid below is the real answer).
+- Community "multi-turn chat-template prompting" trick (LLM text encoder) helps at the margin.
+
+## The two-model division of labor (the product mental model)
+
+**img2img and edit-models preserve OPPOSITE things:**
+
+| | keeps | changes | tool for |
+|---|---|---|---|
+| **Z-Image img2img (+LoRA)** | composition/layout | content/style (redraws) | restyle-in-place into OUR exact catalog styles |
+| **Qwen-Image-Edit** | identity (char/subject) | scene/pose/anything | "same char, new scene", arbitrary edits |
+
+- **Z-Image = style authority**: our 10 LoRAs, fast t2i, catalog restyles via img2img. It can NOT
+  put a char in a new scene (that's the opposite of what img2img preserves).
+- **Qwen-Image-Edit (2509+) = identity authority**: "same person, new pose/scene" is its headline
+  capability, incl. multi-image mode (char + scene ref). Style rides along because output inherits
+  input appearance; stylized chars survive BETTER than photoreal. Known failure: aggressive scene
+  changes drift toward Qwen's house aesthetic → the Ghibli-in→Ghibli-out A/B is make-or-break.
+- **Star, not chain**: drift accumulates over consecutive edits (~10 chained turns → deformation/
+  texture collapse per FreqEdit paper). Product rule: always edit from the ORIGINAL frame; enforce
+  in UI/API by passing the stored original as ref.
+- Input provenance doesn't matter: both img2img and Qwen-Edit accept any image (user uploads,
+  generated elsewhere) — supports "generate the char wherever" workflows.
+
+## Catalog-to-catalog restyle (ghibli frame → 3d style, etc.)
+
+1. **Z-Image img2img + target LoRA** — direct route, guaranteed exact catalog aesthetic (it IS the
+   LoRA). Trade-off is the strength dial: low = identity holds/timid restyle, high = full
+   conversion/char drifts. Adjacent styles probably fine; big jumps (realistic→pixel) wobble.
+   Strength sweep = validation-grid row.
+2. **Qwen-Edit multi-image style-exemplar** (zero training): "restyle image 1 like image 2" with a
+   Z-Image-generated style exemplar as image 2. Might be good enough — test before training anything.
+3. **★ FUTURE — distill our catalog into Qwen** (saved idea, Borja approved keeping): train
+   Qwen-Edit **style** LoRAs from our own Z-Image outputs — generate ~100 imgs per style with our
+   LoRA, train a Qwen-side style LoRA on them. Unlike per-char LoRAs this is **10 fixed styles,
+   trained once** — viable economics. Result: identity-preserving restyle into (near-)exact catalog
+   styles = the dream behavior. Qwen-Edit fully supports LoRAs (Lightning 8-step IS one; composes).
+   Our Z-Image LoRAs are NOT portable (different arch) — distillation via our own outputs is the bridge.
+4. Compose trick (speculative, one grid cell): Qwen-Edit re-scene → light Z-Image img2img pass with
+   target LoRA to re-anchor exact catalog style if the edit drifted.
+
+## Hosting / cost shapes (RunPod, prices = listed on-demand 2026-07-20; secure runs a bit higher)
+
+- Current 20GB RTX 4000 Ada ($0.26 secure): Z-Image stack 14.2GB resident. **Both models do NOT
+  fit**; swap-on-demand takes t2i down during edits — no.
+- **32GB sweet spot**: RTX PRO 4500 Blackwell (~$0.34) / RTX 5000 Ada (~$0.49): Z-Image fp8 +
+  Qwen-Edit Q4-GGUF (~12–13GB transformer) + Lightning 8-step *should* fit. Needs validation
+  (Q4 edit quality; Blackwell vs torch 2.7/torchao/compile). +30–90% cost.
+- 48GB Ada (L40 $0.69 / RTX 6000 Ada $0.74): both resident at fp8, zero quant risk, ~2.7× cost.
+- **Trap**: A6000/A40 48GB (~$0.33–0.35) are Ampere → no fp8 compute → Z-Image ~half speed. Ruled out.
+- One GPU serializes: each Lightning edit (~10–20s) displaces ~2–3 t2i images. Fine at launch
+  volume; the reason to split at scale.
+- Cheapest if edit traffic stays small: keep the $0.26 pod + **serverless/scale-to-zero Qwen-Edit**
+  (near-$0 idle; 1–2min cold starts acceptable for an "advanced" feature).
+- Qwen-Image-Edit footprints (community): fp8 wants ~24GB (17GB+ w/ Lightning on 3090-class);
+  GGUF Q4_K_S 12.1GB / Q4_K_M 13.1GB / Q6_K 16.8GB (transformer only; + Qwen2.5-VL text encoder).
 
 ## What fits ONE 20GB pod without touching plain-gen quality
 
 (Adapter paths only engage when a ref is supplied — Default/LoRA t2i stays bit-identical.)
 
 1. **Structural ref** — CN Union 2.1 lite 8-step (~2GB): same pose/layout/edges, new content/style.
-2. **img2img** — same weights, zero new VRAM: variations + "restyle this image with a style LoRA".
+2. **img2img** — same weights, zero new VRAM: variations + catalog restyles (see above).
 3. **Inpaint** — same weights (+CN inpaint mode for continuity): masked edits = **environment
    consistency** (same scene, change one region). Phase-2 sugar: Florence-2 text→auto-mask.
 4. Optional: Tile lite (upscale/detail), gray→color.
 
-## Consistency honesty (the actual user need)
+## Validation plan (scratch pods; phase A = 20GB prod-parity, phase B = 32GB)
 
-- **Environment consistency** → inpaint (#3) + img2img (#2): real today.
-- **Character consistency in NEW scenes** → NOT solved by 1/2/3. Only real answer on Z-Image:
-  **character LoRAs** (we already run LoRA hot-swap; training via e.g.
-  `ostris/zimage_turbo_training_adapter` — the ecosystem-standard Turbo training adapter).
-  Phase 2 product call: house character LoRAs first; "train your character" pipeline later.
-- ControlNet pose/depth + a detailed character prompt + style LoRA = weak/approximate identity only.
+**Phase A — Z-Image img2img (RTX 4000 Ada):**
+1. Bump to diffusers main; confirm fp8 + block-compile + LoRA-hotswap recipe still recompile-free
+   with `ZImageImg2ImgPipeline` (shared weights). Measure VRAM/timing.
+2. Grid: ghibli char frame → img2img restyle to 3d/anime/pixel/oil at strength 0.3/0.5/0.7/0.9 +
+   same-style variations. Judge composition survival, identity drift, style fidelity.
+3. Prompt-only consistency grid: 1 char block × 8 scenes × stylized vs realistic (+ chat-template
+   trick) — puts numbers on the ~70–80%/~40–60% estimates.
 
-## Validation plan (one scratch-pod afternoon, AFTER Batman launch)
+**Phase B — Qwen-Image-Edit (RTX 5000 Ada 32GB — doubles as co-residency test):**
+1. Qwen-Edit 2509 + Lightning 8-step: our ghibli frame → 5 new scenes. Judge identity + whether
+   output stays OUR Ghibli (the make-or-break A/B).
+2. Multi-image style-exemplar restyle test.
+3. Quant ladder: fp8 vs Q6 vs Q4 edit quality.
+4. Co-residency: load Z-Image stack + Qwen-Edit quantized together, measure peak VRAM + contention.
+5. Star-vs-chain drift demo (optional).
 
-1. Bump a scratch env to diffusers main; confirm fp8 + block-compile + LoRA-hotswap recipe still
-   recompile-free with img2img/inpaint pipelines (shared weights) and with CN lite attached.
-2. Measure peak VRAM: 14.2GB stack + 2GB CN lite + activations (+preprocessors: canny=free/OpenCV,
-   depth/pose=small extra models) on 20GB. Fallbacks: CN load-on-demand, fp8 the CN, or L4 24GB $0.39.
-3. Quality A/B: CN-8step-lite structural fidelity; img2img strength sweep; inpaint blends.
-4. Then wire: worker params (reference_image, mode, strength, mask) → server.py → zimage_client →
-   worker → API/UI (reuse the existing ref-upload UI we currently hide for Batman).
+Then wire: worker params (reference_image, mode, strength, mask) → server.py → zimage_client →
+worker → API/UI (reuse the existing ref-upload UI we currently hide for Batman).
 
 ## Verdict
 
 Turbo stays the spine. Ship refs/edits ADDITIVELY on the same pod (img2img → inpaint → CN lite);
-char consistency = LoRA story; instruction-edit/identity = future 2nd model (Qwen-Image-Edit) or
-Tongyi finally shipping Edit/Omni. Nothing here blocks the current launch.
+zero-shot char consistency = **Qwen-Image-Edit** as second model (serverless or 32GB co-residency —
+NOT per-char LoRAs, rejected: chars are per-video ephemeral); catalog styles become portable to the
+edit path via the **style-distillation** idea above. Instruction-edit/identity on Z-Image itself =
+wait for Tongyi shipping Edit/Omni. Nothing here blocks the current launch.
