@@ -156,11 +156,17 @@ worker → API/UI (reuse the existing ref-upload UI we currently hide for Batman
 - **Photoreal identity: STRONG WIN.** base_real → night market / rainy street = visibly the SAME kid
   (face, outfit, satchel) in a fully re-rendered scene. Qwen-Edit solves photoreal char consistency
   even at Q4+Lightning.
-- **Stylized (our ghibli LoRA) identity in NEW scenes: FAILS at this config.** Scene change forces a
-  full re-render and Qwen's anime prior takes over: different kid, different outfit, house-anime style
-  (night market cell), or a completely different cartoon (snowy cell). "Keep the same art style"
-  instruction not honored. UNTESTED remedies: Q6/bf16, 40-step + true CFG (no Lightning), prompt
-  engineering, and the ★distillation LoRAs ([BOR-34]) — do NOT write Qwen off for stylized yet.
+- **Stylized (our ghibli LoRA) identity in NEW scenes: 1.5/5 usable — NOT shippable at this config**
+  (Borja concurs, full-cell review). Per cell: market FAIL (chibi kid, house-anime), rainy-street
+  **PASS** (same boy + close style — proves it CAN work), beach FAIL (sticker-chibi), snowy FAIL
+  (different cartoon kid), campfire HALF (char survives, style flattens to western cartoon).
+  **Failure mode is consistent, not random**: always collapses toward Qwen's chibi/"cute kid" prior +
+  modernized outfit, and hits hardest on bright/cheery scenes (beach/market/snow) while moody scenes
+  matching the source register (rain/campfire) hold. Per-request unpredictability is the killer.
+  UNTESTED remedies: Q6/bf16, 40-step + true CFG **without Lightning** (distillation collapses toward
+  the prior — prime suspect), prompt engineering, ★distillation LoRAs ([BOR-34]).
+  → Launch scoping: Qwen char-consistency = PHOTOREAL-ONLY feature; stylized channels are already
+  served by phase A tools (prompt-block consistency + img2img restyles).
 - **Restyle-in-place (same scene) works even for stylized**: ghibli→"3D render style" kept the boy,
   outfit, pose, meadow — a credible rival to img2img for same-scene restyles (img2img still nails OUR
   exact LoRA aesthetic; Qwen gives generic-3D but keeps identity harder).
