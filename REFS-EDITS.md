@@ -182,6 +182,33 @@ worker → API/UI (reuse the existing ref-upload UI we currently hide for Batman
   two pods (t2i $0.26 + edit 24GB-class) OR 48GB Ada single pod OR serverless edit. The "32GB
   sweet spot" from the pre-measurement section is dead.
 
+## Phase C RESULTS — no-Lightning quality ladder (2026-07-20, DONE — grid artifact "phase-c-ladder")
+
+Rungs: Q4 no-Lightning (40st/cfg4) · Q6 no-Lightning · Q6+Lightning, same prompts/seed as phase B.
+Per-scene, all four configs (incl. phase B Q4+Lightning baseline):
+
+| scene | Q4+L | Q4 noL | Q6 noL | Q6+L |
+|---|---|---|---|---|
+| market | FAIL | FAIL | FAIL | FAIL |
+| rainy | PASS | PASS+ | PASS+ | — |
+| beach | FAIL | FAIL | FAIL | — |
+| snowy | FAIL | FAIL (same wrong adult-hiker img as Q6!) | FAIL | — |
+| campfire | HALF | — | **PASS** | — |
+| exemplar | FAIL | — | **BIG improvement** (our ghibli style transfers; identity binds to style-ref not content-ref) | — |
+
+- **Lightning and quant are EXONERATED**: market/beach/snowy fail identically in every config, and
+  Q4-noL vs Q6-noL converge on nearly the same wrong images → the failure is deterministic
+  prompt/scene conditioning in 2509 itself (bright/cheery target scenes override "keep the art
+  style"), not distillation collapse, not quant noise. bf16 unlikely to differ (Q4≡Q6 behavior).
+- **No-Lightning DOES lift the borderline cells**: campfire HALF→PASS, rainy PASS→PASS+, and the
+  exemplar goes from kawaii-junk to a genuinely-our-ghibli restyle (caveat: it took the CHARACTER
+  from the style ref too — content/style binding across 2 input images is loose). Cost: 166-247s
+  per edit w/ offload (~3-4× Lightning).
+- **Remaining stylized levers**: (a) CHEAP NEXT TEST — enrich the edit prompt with the full char
+  block + style descriptors instead of bare "keep the same art style"; (b) ★distillation LoRAs
+  ([BOR-34]) — now the principal path; (c) bf16 — low expected value.
+- Photoreal-only launch scoping UNCHANGED (that path never needed rescuing).
+
 ## Verdict
 
 Turbo stays the spine. Ship refs/edits ADDITIVELY on the same pod (img2img → inpaint → CN lite);
