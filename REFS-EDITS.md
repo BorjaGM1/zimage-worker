@@ -209,6 +209,32 @@ Per-scene, all four configs (incl. phase B Q4+Lightning baseline):
   ([BOR-34]) — now the principal path; (c) bf16 — low expected value.
 - Photoreal-only launch scoping UNCHANGED (that path never needed rescuing).
 
+## BAKE-OFF RESULTS (2026-07-20, DONE — grid artifact "bake-off-final") — WE HAVE A WINNER
+
+**FLUX.2 klein 4B (Apache-2.0) SWEEPS the grid**: stylized identity ≥4/5 with the BARE prompt —
+including night market + snowy pass + beach, the scenes NO Qwen config ever passed — photoreal PASS,
+best exemplar of any model (kept content-identity from image 1 + style from image 2, the binding
+Qwen always got backwards). **3.7s median/edit (range 3.7–5.6s), 18.6GB VRAM resident, 18s load,
+4 steps, zero optimization work.** Enriched char-block prompt further improves detail fidelity
+(eye color, freckles) — worth using in prod. Style caveat: renders our boy slightly cuter/rounder
+than the exact LoRA look — "close ghibli-family", identity unmistakable; style-anchor img2img pass
+or a klein LoRA can close the残gap.
+
+DNFs (all recorded in validation/bakeoff/): **Qwen-2511 Q4 GGUF wedges at denoise step 0 under
+diffusers 0.39** (2/2 quant providers — unsloth + vantagewithai; 19.5GB on GPU, 11% util, PCIe/dequant
+thrash; 2509 GGUF runs fine on the identical code path → 2511-specific arch/mapping issue; retest via
+Nunchaku INT4 = backlog). **LongCat-Image-Edit: 4 rounds of failures** (23GB bf16 doesn't fit 24GB
+resident → offload; 1024² input → 50GB attention alloc → resize to 768 needed; then silent post-denoise
+death every run — pipeline immature on our stack; also 50-step/104s = fails the speed bar regardless).
+**LongCat-Edit-Turbo: download failed 3× (hf writer errors) — never tested.**
+
+**PRODUCT DIRECTION: klein 4B is the self-hosted edit model.** Fast bar: cleared (3.7s ≈ Batman t2i
+speed). License: cleared. Identity: cleared for BOTH stylized and photoreal — the thing nothing else
+open does. Next steps: (1) productization plan (own worker repo à la zimage-worker; 13GB model —
+maybe co-residency with Z-Image on a bigger single card, or own cheap pod, or serverless);
+(2) re-aim ★distillation [BOR-34] at klein (its style drift is small — a klein style-LoRA per catalog
+style would close it); (3) 2511-via-Nunchaku retest = low-priority backlog.
+
 ## Verdict
 
 Turbo stays the spine. Ship refs/edits ADDITIVELY on the same pod (img2img → inpaint → CN lite);
