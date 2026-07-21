@@ -27,6 +27,7 @@ from engine import ASPECT_RATIOS, generate, list_styles, load_pipeline
 SERVER_TOKEN = os.getenv("ZIMAGE_SERVER_TOKEN", "").strip()
 app = FastAPI(title="zimage-worker")
 _WARM = False
+_LOAD_ERROR: str | None = None   # last startup/load traceback — surfaced on the token-gated /debug
 
 
 def _ensure_loras():
@@ -44,14 +45,22 @@ def _ensure_loras():
 
 @app.on_event("startup")
 def _startup():
-    global _WARM
+    global _WARM, _LOAD_ERROR
     try:
         _ensure_loras()
         load_pipeline()  # in LoRA mode this compiles + warms all 3 resolutions (~8 min, one-time)
         _WARM = True
     except Exception:
-        traceback.print_exc()
+        _LOAD_ERROR = traceback.format_exc()
+        print(_LOAD_ERROR, flush=True)
         _WARM = False
+
+
+@app.get("/debug")
+def debug(authorization: str | None = Header(None)):
+    """Token-gated introspection: the exact startup/load traceback (never exposed on /health)."""
+    _auth(authorization)
+    return {"warm": _WARM, "load_error": _LOAD_ERROR}
 
 
 def _auth(authorization: str | None):
@@ -101,7 +110,9 @@ def gen(req: GenReq, authorization: str | None = Header(default=None)):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception:
-        traceback.print_exc()
+        global _LOAD_ERROR
+        _LOAD_ERROR = traceback.format_exc()
+        print(_LOAD_ERROR, flush=True)
         raise HTTPException(status_code=500, detail="generation failed")  # sanitized
     meta["latency_s"] = round(time.time() - t0, 3)
     return {"images": [_png_b64(i) for i in images], "meta": meta}
