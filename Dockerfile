@@ -28,7 +28,7 @@ COPY requirements.txt .
 RUN python -m pip install --upgrade pip && python -m pip install -r requirements.txt
 
 # Inference code + the LoRA catalog + the RoPE patch (needed by the block-compile recipe).
-COPY engine.py handler.py server.py rope_patch.py loras.json ./
+COPY engine.py handler.py server.py rope_patch.py loras.json download_weights.py ./
 
 # --- Optional: bake weights into the image instead of using a network volume ---
 # COPY download_weights.py .

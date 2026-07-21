@@ -29,10 +29,24 @@ app = FastAPI(title="zimage-worker")
 _WARM = False
 
 
+def _ensure_loras():
+    """Self-provision the LoRA catalog on a WEIGHTLESS pod (no network volume): the base
+    weights already fall back to the HF repo id inside engine (_resolve_source); the style
+    LoRA files are fetched here (~300 MB total) so LoRA mode survives a volume-less boot."""
+    from engine import LORA_DIR, STYLES
+    missing = [k for k, v in STYLES.items() if v.get("file")
+               and not os.path.isfile(os.path.join(LORA_DIR, f"{k}.safetensors"))]
+    if missing:
+        print(f"[server] fetching {len(missing)} catalog LoRA(s) -> {LORA_DIR}", flush=True)
+        import download_weights
+        download_weights._download_loras()
+
+
 @app.on_event("startup")
 def _startup():
     global _WARM
     try:
+        _ensure_loras()
         load_pipeline()  # in LoRA mode this compiles + warms all 3 resolutions (~8 min, one-time)
         _WARM = True
     except Exception:
