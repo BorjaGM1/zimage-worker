@@ -17,8 +17,11 @@ ENV DEBIAN_FRONTEND=noninteractive \
     ZIMAGE_MODEL_DIR=/runpod-volume/Z-Image-Turbo \
     ZIMAGE_LORA_DIR=/runpod-volume/loras
 
+# build-essential + python3.10-dev: torch.compile (inductor) needs a host C++ toolchain at
+# RUNTIME — without it the warm-compile fails instantly on a slim runtime base. (klein's image
+# skips this because klein never compiles; zimage's fp8+compile recipe requires it.)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        python3.10 python3-pip git \
+        python3.10 python3-pip python3.10-dev git build-essential \
     && rm -rf /var/lib/apt/lists/* \
     && ln -sf /usr/bin/python3.10 /usr/bin/python
 
