@@ -148,6 +148,51 @@ Sources: official `flux2` GitHub model table + HF cards (crawled **2026-07-20**)
 
 ---
 
+## 6.5 Krea 2 (added 2026-07-21, researched on Borja's tip — NOT in the original survey)
+
+**What it is:** Krea.ai's first from-scratch open-weights release (June 22, 2026): **Krea 2 RAW**
+(undistilled, 52 steps, meant for fine-tuning/LoRA training) + **Krea 2 Turbo** (8-step distilled).
+**12.9B single-stream MMDiT** (28 blocks × width 6144), **Qwen3-VL-4B-Instruct** text encoder with
+12-layer multilayer feature aggregation, FLUX 2 VAE (Qwen Image VAE on earlier/smaller variants —
+the ComfyUI file layout uses the Qwen Image VAE). Pitch = aesthetics: "no AI-generated images in
+the pretraining mix", anti-AI-look, ships 4 style LoRAs (coolblue/darkbrush/plasmoid/warmpastel).
+
+**Capabilities:** **t2i ONLY** in the open release. Image editing is explicitly listed as *future
+work* in the technical report; the style-reference system described there is the Krea app product,
+not the open checkpoints. → It competes with **Z-Image Turbo (Batman t2i)**, not with klein/batman-edit.
+
+**Speed/VRAM (community, unverified by us):** 1024² ≈ **13 s on a 3090** with fp8_scaled (16 GB
+min); GGUF/nvfp4 quants reach 8-12 GB cards. ~2× Z-Image's params → roughly **3-6× our optimized
+Z-Image cost/img** (Z-Image fp8-dynamic 6-step = 1.76 s on a 4090).
+
+**Integration:** ComfyUI ≥0.26 native (official flat-workflow guide: comfylab.dev — the Comfy-Org
+template subgraph is broken). `Krea2Pipeline` exists in **diffusers git-main only** (as of Jul 21) —
+which is UNINSTALLABLE on our validated stack (git-main needs huggingface_hub>=1.23 vs
+transformers 4.x needing <1.0, same conflict that pinned klein to 0.39.0). Wait for stable 0.40+.
+
+### License — the dealbreaker (LICENSE.pdf v1, June 22 2026, read in full)
+
+**"Krea 2 Community License" — NOT open source, a FLUX-dev-style gated license with worse teeth:**
+- **§2.3 revenue gate:** Commercial Use allowed ONLY while company-wide trailing-12-month revenue
+  (all sources, all affiliated entities) is **< $1M USD**. Meet/exceed it → must **immediately
+  cease Commercial Use** until an Enterprise License is signed.
+- **§2.1:** the grant is explicitly **revocable**.
+- **§9.2 termination for convenience:** Krea can terminate the license **for any reason on 30
+  days' notice**. Any product built on it has a vendor-held kill switch — the exact dependency
+  we're self-hosting to escape.
+- **§4.2:** implementing content filters is a hard compliance obligation (we do filter, but it's
+  their audit hook). §9.3 litigation termination; indemnification runs solely to Krea.
+- Outputs: user-owned, Krea claims nothing (§5.3) — the one friendly clause.
+
+**Verdict for us: DO NOT build on it.** Wrong slot (t2i, we have Apache Z-Image), wrong economics
+(~2× params), wrong stack fit today (git-main diffusers), and above all the license reintroduces
+platform risk (revenue timebomb + 30-day revocation). If Batman t2i ever needs an "aesthetics"
+upgrade, the legal-clean move is already in-house: **FLUX.2 klein 4B t2i** (Apache, the batman-edit
+pod's `/generate`, 2.6 s/1024² measured) A/B'd against Z-Image+style-LoRAs — zero new infra, zero
+new license. Krea 2 RAW is only worth revisiting if they relicense (watch krea.ai/krea-2-licensing).
+
+---
+
 ## 7. Bottom line — top 3 candidates for *your* constraints
 
 **Requirements recap:** stylized OR photoreal identity in new scenes · ~5–15s · open weights · commercial paid API · 24–48GB.
